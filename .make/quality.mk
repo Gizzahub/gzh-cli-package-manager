@@ -31,8 +31,8 @@ vet: ## Run go vet
 quality: fmt format-md-check mdformat-install-test markdown-selector-test lint test ## Run all quality checks (fmt + Markdown check + installer/selector regression + lint + test)
 	@echo "✅ All quality checks passed"
 
-check: vet lint ## Quick check (vet + lint, no tests)
-	@echo "✅ Quick checks passed"
+check: ## Quick check (vet + lint, no tests)
+	dva ci check
 
 # ==============================================================================
 # Diff-Aware Checks (faster for incremental development)

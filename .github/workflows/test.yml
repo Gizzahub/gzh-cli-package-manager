@@ -3,13 +3,13 @@ name: Test
 on:
   workflow_dispatch:
   push:
-    branches: [master, 'dev/**']
+    branches: [master, develop, 'dev/**']
     # Release tags are verified too. Without this the Build workflow, which runs
     # no Go tests at all, would be the only workflow triggered by a tag, so a tag
     # placed on an unverified commit would publish without any gate failing.
     tags: [ 'v*' ]
   pull_request:
-    branches: [ master ]
+    branches: [ master, develop ]
 
 permissions:
   contents: read
@@ -107,11 +107,34 @@ jobs:
         go fmt ./...
         git diff --exit-code
 
-    - name: Vet
-      run: go vet ./...
-
-    - name: Run tests
-      run: go test -v -race -coverprofile=coverage.txt -covermode=atomic ./...
+    - name: Install pinned DVA
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        case "$RUNNER_OS:$RUNNER_ARCH" in
+          Linux:X64)
+            dva_archive=dva_linux_amd64.tar.gz
+            dva_sha=d26fa2511edbfbd3a67c88f33e6180ab29fff5d8b8cf9e7e857d73d4f7d35f66
+            ;;
+          macOS:ARM64)
+            dva_archive=dva_darwin_arm64.tar.gz
+            dva_sha=d4f0c2dbc5772f2beb3a6800638823be54047edc8a6ef4fa69f8b88877bc17a0
+            ;;
+          macOS:X64)
+            dva_archive=dva_darwin_amd64.tar.gz
+            dva_sha=0a80c70420d9fc0f7f763cd84930cfb4a345e50b4ad9da9eac98e218f68b5f82
+            ;;
+          *) echo "Unsupported DVA runner: $RUNNER_OS/$RUNNER_ARCH" >&2; exit 1 ;;
+        esac
+        curl --fail --silent --show-error --location --output "$dva_archive" \
+          "https://github.com/ScriptonBasestar/dva/releases/download/v0.4.4/$dva_archive"
+        printf '%s  %s\n' "$dva_sha" "$dva_archive" | shasum -a 256 -c
+        mkdir dva-bin
+        tar -xzf "$dva_archive" -C dva-bin dva
+        test -x dva-bin/dva
+        printf '%s\n' "$PWD/dva-bin" >> "$GITHUB_PATH"
+    - name: Run vet and race tests
+      run: dva ci github-test
 
   compatibility-go124:
     name: Go 1.24.11 compatibility
