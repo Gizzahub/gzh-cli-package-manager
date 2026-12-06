@@ -72,8 +72,10 @@ Thumbs.db
 .gz-pm/
 !.gz-pm/.gitkeep
 
-# Retired machine-local workflow state.
-.ce/
+# CE runtime state stays ignored; the task runtime declaration is tracked.
+!/.ce/
+/.ce/*
+!/.ce/task-runtime.yaml
 
 # Task cards live in the gzh-cli-devbox board (user decision 2026-11-18).
 /tasks/
