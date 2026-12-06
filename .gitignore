@@ -72,10 +72,13 @@ Thumbs.db
 .gz-pm/
 !.gz-pm/.gitkeep
 
-# CE runtime state stays ignored; the task runtime declaration is tracked.
+# CE runtime identity is repository configuration: `!/.ce/` reopens the global
+# `.ce/` rule, `/.ce/*` keeps runtime state ignored, and the task runtime
+# declaration and its retirement tombstone (ce ADR-0235) are tracked.
 !/.ce/
 /.ce/*
 !/.ce/task-runtime.yaml
+!/.ce/task-runtime.retired.yaml
 
 # Task cards live in the gzh-cli-devbox board (user decision 2026-11-18).
 /tasks/
