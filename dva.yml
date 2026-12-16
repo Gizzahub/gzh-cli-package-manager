@@ -1,20 +1,63 @@
+version: "0.5.3"
 ci:
+  contract: standard
+  checks:
+    vet:
+      run: "make vet"
+    lint:
+      run: "make lint"
+    go-vet:
+      run: &hostVet "go vet ./..."
+    race-tests:
+      run: "go test -v -race -coverprofile=coverage.txt -covermode=atomic ./..."
+    staged-diff:
+      run: "git diff --cached --check"
+  dev:
+    timeout: 5m
+    steps:
+      - uses: vet
+  commit:
+    timeout: 5m
+    steps:
+      - uses: staged-diff
+      - uses: vet
+        depends_on: [staged-diff]
+  integrate:
+    timeout: 10m
+    steps:
+      - uses: vet
+      - uses: lint
+        depends_on: [vet]
+  full:
+    admission: {mode: when-policy-configured, class: heavy, priority: background, wait_timeout: 5m}
+    timeout: 40m
+    steps:
+      - uses: vet
+      - uses: lint
+        depends_on: [vet]
+      - uses: go-vet
+        depends_on: [lint]
+      - uses: race-tests
+        depends_on: [go-vet]
   profiles:
     check:
-      description: Run local vet and pinned golangci-lint
+      description: "Run local vet and pinned golangci-lint"
       timeout: 10m
       steps:
-        - name: vet
-          run: make vet
-        - name: lint
-          run: make lint
+        - uses: vet
+        - uses: lint
           depends_on: [vet]
     github-test:
-      description: Run vet and race tests on GitHub
+      description: "Run vet and race tests on GitHub"
       timeout: 30m
       steps:
         - name: vet
-          run: go vet ./...
-        - name: race-tests
-          run: go test -v -race -coverprofile=coverage.txt -covermode=atomic ./...
+          run: *hostVet
+        - uses: race-tests
           depends_on: [vet]
+    context:
+      description: Check resolved documentation references with local CE and DVA
+      timeout: 1m
+      steps:
+        - name: context
+          run: /bin/bash -o pipefail -c 'dva manifest --json | ce validate context . --dva-manifest - --strict --json'

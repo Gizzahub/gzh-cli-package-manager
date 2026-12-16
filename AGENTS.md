@@ -27,6 +27,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ______________________________________________________________________
 
+Use [the CI declaration](dva.yml) and `dva ci --list --json` to choose a gate.
+Follow `quality:verification-workflow` for evidence. The optional `dva ci context`
+profile requires CE and checks resolved documentation references locally.
+
 ## Quick Start (30s scan)
 
 **Binary**: `gz-pm` (Package Manager Control)
