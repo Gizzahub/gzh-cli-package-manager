@@ -3,7 +3,10 @@ ci:
   contract: standard
   checks:
     vet:
-      run: "make vet"
+      run: &vetCommand "make vet"
+    feedback-vet:
+      run: *vetCommand
+      environment: {GOMAXPROCS: "1", GOFLAGS: "-p=1", MAKEFLAGS: "-j1"}
     lint:
       run: "make lint"
     go-vet:
@@ -13,14 +16,20 @@ ci:
     staged-diff:
       run: "git diff --cached --check"
   dev:
+    admission: {mode: when-policy-configured, class: light, priority: interactive, wait_timeout: 5m}
+    tool_jobs: 1
+    max_parallel: 1
     timeout: 5m
     steps:
-      - uses: vet
+      - uses: feedback-vet
   commit:
+    admission: {mode: when-policy-configured, class: light, priority: interactive, wait_timeout: 5m}
+    tool_jobs: 1
+    max_parallel: 1
     timeout: 5m
     steps:
       - uses: staged-diff
-      - uses: vet
+      - uses: feedback-vet
         depends_on: [staged-diff]
   integrate:
     timeout: 10m
