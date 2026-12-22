@@ -10,8 +10,6 @@ import (
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
-	"github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/detector"
 )
 
 const (
@@ -85,9 +83,21 @@ func (m *mockLogger) Error(_ context.Context, msg string, _ error, _ ...output.F
 	m.errorMessages = append(m.errorMessages, msg)
 }
 
-// mockAdapter implements adapterm.Adapter for testing.
+// condaDetector reports a conda environment, where pip is not safe.
+type condaDetector struct{}
+
+func (condaDetector) Detect(_ context.Context) *output.Environment {
+	return &output.Environment{
+		Type:     output.EnvConda,
+		Name:     "test-conda",
+		Path:     "/tmp/test-conda",
+		Warnings: []string{condaEnvironmentWarning},
+	}
+}
+
+// mockAdapter implements output.ManagerAdapter for testing.
 type mockAdapter struct {
-	updateFunc        func(ctx context.Context, opts adapterm.UpdateOptions) (*adapterm.UpdateResult, error)
+	updateFunc        func(ctx context.Context, opts output.UpdateOptions) (*output.UpdateResult, error)
 	listPackagesFunc  func(ctx context.Context) ([]manager.Package, error)
 	listPackagesCalls int
 }
@@ -140,15 +150,15 @@ func (m *mockAdapter) CheckHealth(_ context.Context) (manager.Status, error) {
 	return manager.StatusHealthy, nil
 }
 
-func (m *mockAdapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+func (m *mockAdapter) Update(ctx context.Context, opts output.UpdateOptions) (*output.UpdateResult, error) {
 	if m.updateFunc != nil {
 		return m.updateFunc(ctx, opts)
 	}
-	return &adapterm.UpdateResult{Success: true}, nil
+	return &output.UpdateResult{Success: true}, nil
 }
 
-func makeAdapterMap(mockAdapters map[manager.ManagerID]*mockAdapter) map[manager.ManagerID]adapterm.Adapter {
-	adapters := make(map[manager.ManagerID]adapterm.Adapter, len(mockAdapters))
+func makeAdapterMap(mockAdapters map[manager.ManagerID]*mockAdapter) map[manager.ManagerID]output.ManagerAdapter {
+	adapters := make(map[manager.ManagerID]output.ManagerAdapter, len(mockAdapters))
 	for id, adapter := range mockAdapters {
 		adapters[id] = adapter
 	}
@@ -177,7 +187,7 @@ func assertUpdateSummary(t *testing.T, resp *dto.UpdateResponse, total, successf
 func TestNewUseCase(t *testing.T) {
 	repo := &mockRepository{}
 	logger := &mockLogger{}
-	adapters := map[manager.ManagerID]adapterm.Adapter{}
+	adapters := map[manager.ManagerID]output.ManagerAdapter{}
 
 	uc := NewUseCase(repo, logger, adapters, nil)
 
@@ -222,8 +232,8 @@ func TestUseCase_Update_AllManagers(t *testing.T) {
 			},
 			mockAdapters: map[manager.ManagerID]*mockAdapter{
 				manager.ManagerHomebrew: {
-					updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-						return &adapterm.UpdateResult{
+					updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+						return &output.UpdateResult{
 							Success:         true,
 							UpdatedPackages: []string{testGitPackageName, "wget"},
 							Message:         "Updated successfully",
@@ -247,7 +257,7 @@ func TestUseCase_Update_AllManagers(t *testing.T) {
 			},
 			mockAdapters: map[manager.ManagerID]*mockAdapter{
 				manager.ManagerHomebrew: {
-					updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+					updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
 						return nil, errors.New("update failed")
 					},
 				},
@@ -280,18 +290,18 @@ func TestUseCase_Update_AllManagers(t *testing.T) {
 			},
 			mockAdapters: map[manager.ManagerID]*mockAdapter{
 				manager.ManagerHomebrew: {
-					updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-						return &adapterm.UpdateResult{Success: true, UpdatedPackages: []string{testGitPackageName}}, nil
+					updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+						return &output.UpdateResult{Success: true, UpdatedPackages: []string{testGitPackageName}}, nil
 					},
 				},
 				manager.ManagerNPM: {
-					updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+					updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
 						return nil, errors.New("npm update failed")
 					},
 				},
 				manager.ManagerPip: {
-					updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-						return &adapterm.UpdateResult{Success: true}, nil
+					updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+						return &output.UpdateResult{Success: true}, nil
 					},
 				},
 			},
@@ -361,7 +371,7 @@ func TestUseCase_Update_AllTakesPrecedenceOverManagerIDs(t *testing.T) {
 			return nil, errors.New("unexpected FindByID call")
 		},
 	}
-	uc := NewUseCase(repo, &mockLogger{}, map[manager.ManagerID]adapterm.Adapter{
+	uc := NewUseCase(repo, &mockLogger{}, map[manager.ManagerID]output.ManagerAdapter{
 		manager.ManagerHomebrew: &mockAdapter{},
 	}, nil)
 
@@ -397,8 +407,8 @@ func TestUseCase_Update_SpecificManagers(t *testing.T) {
 			},
 			mockAdapters: map[manager.ManagerID]*mockAdapter{
 				manager.ManagerHomebrew: {
-					updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-						return &adapterm.UpdateResult{Success: true}, nil
+					updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+						return &output.UpdateResult{Success: true}, nil
 					},
 				},
 			},
@@ -425,13 +435,13 @@ func TestUseCase_Update_SpecificManagers(t *testing.T) {
 			},
 			mockAdapters: map[manager.ManagerID]*mockAdapter{
 				manager.ManagerHomebrew: {
-					updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-						return &adapterm.UpdateResult{Success: true}, nil
+					updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+						return &output.UpdateResult{Success: true}, nil
 					},
 				},
 				manager.ManagerNPM: {
-					updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-						return &adapterm.UpdateResult{Success: true}, nil
+					updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+						return &output.UpdateResult{Success: true}, nil
 					},
 				},
 			},
@@ -547,8 +557,6 @@ func TestUseCase_SelectManagers_StopsOnFirstLookupError(t *testing.T) {
 }
 
 func TestUseCase_Update_AllowsPipInCondaWhenRequested(t *testing.T) {
-	t.Setenv("CONDA_DEFAULT_ENV", "test-conda")
-	t.Setenv("CONDA_PREFIX", "/tmp/test-conda")
 	pipAdapterCalls := 0
 	repo := &mockRepository{
 		findInstalledFunc: func(_ context.Context) ([]*manager.Manager, error) {
@@ -556,14 +564,14 @@ func TestUseCase_Update_AllowsPipInCondaWhenRequested(t *testing.T) {
 		},
 	}
 	logger := &mockLogger{}
-	uc := NewUseCase(repo, logger, map[manager.ManagerID]adapterm.Adapter{
+	uc := NewUseCase(repo, logger, map[manager.ManagerID]output.ManagerAdapter{
 		manager.ManagerPip: &mockAdapter{
-			updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+			updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
 				pipAdapterCalls++
-				return &adapterm.UpdateResult{Success: true}, nil
+				return &output.UpdateResult{Success: true}, nil
 			},
 		},
-	}, detector.NewDetector(nil, logger))
+	}, condaDetector{})
 
 	resp, err := uc.Update(context.Background(), &dto.UpdateRequest{
 		All:           true,
@@ -594,10 +602,10 @@ func TestUseCase_Update_PreservesResultShapeAndOrder(t *testing.T) {
 			}, nil
 		},
 	}
-	uc := NewUseCase(repo, &mockLogger{}, map[manager.ManagerID]adapterm.Adapter{
+	uc := NewUseCase(repo, &mockLogger{}, map[manager.ManagerID]output.ManagerAdapter{
 		manager.ManagerHomebrew: &mockAdapter{
-			updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-				return &adapterm.UpdateResult{
+			updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+				return &output.UpdateResult{
 					Success:         true,
 					UpdatedPackages: []string{testGitPackageName, "curl"},
 					FailedPackages:  []string{"openssl"},
@@ -605,8 +613,8 @@ func TestUseCase_Update_PreservesResultShapeAndOrder(t *testing.T) {
 			},
 		},
 		manager.ManagerNPM: &mockAdapter{
-			updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-				return &adapterm.UpdateResult{Success: false, UpdatedPackages: []string{"npm"}}, nil
+			updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+				return &output.UpdateResult{Success: false, UpdatedPackages: []string{"npm"}}, nil
 			},
 		},
 	}, nil)
@@ -639,9 +647,6 @@ func TestUseCase_Update_PreservesResultShapeAndOrder(t *testing.T) {
 }
 
 func TestUseCase_Update_SkipsPipInCondaEnvironment(t *testing.T) {
-	t.Setenv("CONDA_DEFAULT_ENV", "test-conda")
-	t.Setenv("CONDA_PREFIX", "/tmp/test-conda")
-
 	pipAdapterCalls := 0
 	homebrewAdapterCalls := 0
 	repo := &mockRepository{
@@ -661,20 +666,20 @@ func TestUseCase_Update_SkipsPipInCondaEnvironment(t *testing.T) {
 		},
 	}
 	logger := &mockLogger{}
-	uc := NewUseCase(repo, logger, map[manager.ManagerID]adapterm.Adapter{
+	uc := NewUseCase(repo, logger, map[manager.ManagerID]output.ManagerAdapter{
 		manager.ManagerPip: &mockAdapter{
-			updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+			updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
 				pipAdapterCalls++
-				return &adapterm.UpdateResult{Success: true}, nil
+				return &output.UpdateResult{Success: true}, nil
 			},
 		},
 		manager.ManagerHomebrew: &mockAdapter{
-			updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+			updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
 				homebrewAdapterCalls++
-				return &adapterm.UpdateResult{Success: true}, nil
+				return &output.UpdateResult{Success: true}, nil
 			},
 		},
-	}, detector.NewDetector(nil, logger))
+	}, condaDetector{})
 
 	resp, err := uc.Update(context.Background(), &dto.UpdateRequest{
 		All:      true,
@@ -745,14 +750,14 @@ func TestUseCase_Update_DryRunMode(t *testing.T) {
 			logger := &mockLogger{}
 
 			adapter := &mockAdapter{
-				updateFunc: func(_ context.Context, opts adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+				updateFunc: func(_ context.Context, opts output.UpdateOptions) (*output.UpdateResult, error) {
 					updateCalled = true
 					dryRunPassed = opts.DryRun == tt.dryRun
-					return &adapterm.UpdateResult{Success: true}, nil
+					return &output.UpdateResult{Success: true}, nil
 				},
 			}
 
-			adapters := map[manager.ManagerID]adapterm.Adapter{
+			adapters := map[manager.ManagerID]output.ManagerAdapter{
 				manager.ManagerHomebrew: adapter,
 			}
 
@@ -790,38 +795,38 @@ func TestUseCase_Update_Strategies(t *testing.T) {
 	tests := []struct {
 		name            string
 		inputStrategy   dto.UpdateStrategy
-		expectedAdapter adapterm.UpdateStrategy
+		expectedAdapter output.UpdateStrategy
 	}{
 		{
 			name:            "strategy stable",
 			inputStrategy:   dto.StrategyStable,
-			expectedAdapter: adapterm.StrategyStable,
+			expectedAdapter: output.StrategyStable,
 		},
 		{
 			name:            "strategy latest",
 			inputStrategy:   dto.StrategyLatest,
-			expectedAdapter: adapterm.StrategyLatest,
+			expectedAdapter: output.StrategyLatest,
 		},
 		{
 			name:            "strategy minor",
 			inputStrategy:   dto.StrategyMinor,
-			expectedAdapter: adapterm.StrategyMinor,
+			expectedAdapter: output.StrategyMinor,
 		},
 		{
 			name:            "strategy micro",
 			inputStrategy:   dto.StrategyMicro,
-			expectedAdapter: adapterm.StrategyMicro,
+			expectedAdapter: output.StrategyMicro,
 		},
 		{
 			name:            "strategy fixed",
 			inputStrategy:   dto.StrategyFixed,
-			expectedAdapter: adapterm.StrategyFixed,
+			expectedAdapter: output.StrategyFixed,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var receivedStrategy adapterm.UpdateStrategy
+			var receivedStrategy output.UpdateStrategy
 
 			repo := &mockRepository{
 				findInstalledFunc: func(_ context.Context) ([]*manager.Manager, error) {
@@ -838,13 +843,13 @@ func TestUseCase_Update_Strategies(t *testing.T) {
 			logger := &mockLogger{}
 
 			adapter := &mockAdapter{
-				updateFunc: func(_ context.Context, opts adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+				updateFunc: func(_ context.Context, opts output.UpdateOptions) (*output.UpdateResult, error) {
 					receivedStrategy = opts.Strategy
-					return &adapterm.UpdateResult{Success: true}, nil
+					return &output.UpdateResult{Success: true}, nil
 				},
 			}
 
-			adapters := map[manager.ManagerID]adapterm.Adapter{
+			adapters := map[manager.ManagerID]output.ManagerAdapter{
 				manager.ManagerMise: adapter,
 			}
 
@@ -885,7 +890,7 @@ func TestUseCase_Update_NoAdapterFound(t *testing.T) {
 	logger := &mockLogger{}
 
 	// No adapters registered
-	adapters := map[manager.ManagerID]adapterm.Adapter{}
+	adapters := map[manager.ManagerID]output.ManagerAdapter{}
 
 	uc := NewUseCase(repo, logger, adapters, nil)
 
@@ -929,7 +934,7 @@ func TestUseCase_Update_NoAdapterFound(t *testing.T) {
 func TestUseCase_Update_NoManagersSpecified(t *testing.T) {
 	repo := &mockRepository{}
 	logger := &mockLogger{}
-	adapters := map[manager.ManagerID]adapterm.Adapter{}
+	adapters := map[manager.ManagerID]output.ManagerAdapter{}
 
 	uc := NewUseCase(repo, logger, adapters, nil)
 
@@ -967,11 +972,11 @@ func TestUseCase_Update_WithNilEnvDetector(t *testing.T) {
 	}
 	logger := &mockLogger{}
 	adapter := &mockAdapter{
-		updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-			return &adapterm.UpdateResult{Success: true}, nil
+		updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+			return &output.UpdateResult{Success: true}, nil
 		},
 	}
-	adapters := map[manager.ManagerID]adapterm.Adapter{
+	adapters := map[manager.ManagerID]output.ManagerAdapter{
 		manager.ManagerPip: adapter,
 	}
 
@@ -1014,12 +1019,12 @@ func TestUseCase_Update_UnknownStrategy(t *testing.T) {
 	}
 	logger := &mockLogger{}
 	adapter := &mockAdapter{
-		updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+		updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
 			t.Fatal("unknown strategy must not execute updates")
 			return nil, nil
 		},
 	}
-	adapters := map[manager.ManagerID]adapterm.Adapter{
+	adapters := map[manager.ManagerID]output.ManagerAdapter{
 		manager.ManagerHomebrew: adapter,
 	}
 

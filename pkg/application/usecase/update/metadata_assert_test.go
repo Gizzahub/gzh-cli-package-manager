@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
 )
 
 type metadataFidelityCase struct {
@@ -34,7 +34,7 @@ func runMetadataFidelityCase(t *testing.T, tt *metadataFidelityCase) {
 			return []*manager.Manager{{ID: tt.managerID, Name: tt.managerName, Installed: true}}, nil
 		},
 	}
-	resp, err := NewUseCase(repo, logger, map[manager.ManagerID]adapterm.Adapter{
+	resp, err := NewUseCase(repo, logger, map[manager.ManagerID]output.ManagerAdapter{
 		tt.managerID: tt.adapter,
 	}, nil).Update(context.Background(), &dto.UpdateRequest{
 		All:      true,

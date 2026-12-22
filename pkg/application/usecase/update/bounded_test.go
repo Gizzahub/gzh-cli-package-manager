@@ -7,19 +7,19 @@ import (
 	"testing"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
 )
 
 func TestBoundedUpdateRunsOneSelectedPackageAndDefersRemainder(t *testing.T) {
 	var calls []string
-	adapter := &mockAdapter{updateFunc: func(_ context.Context, opts adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+	adapter := &mockAdapter{updateFunc: func(_ context.Context, opts output.UpdateOptions) (*output.UpdateResult, error) {
 		calls = append(calls, opts.Packages...)
-		return &adapterm.UpdateResult{Success: true}, nil
+		return &output.UpdateResult{Success: true}, nil
 	}}
 	uc := NewUseCase(&mockRepository{findByIDFunc: func(_ context.Context, id manager.ManagerID) (*manager.Manager, error) {
 		return &manager.Manager{ID: id, Name: string(id), Installed: true}, nil
-	}}, &mockLogger{}, map[manager.ManagerID]adapterm.Adapter{manager.ManagerMise: adapter}, nil)
+	}}, &mockLogger{}, map[manager.ManagerID]output.ManagerAdapter{manager.ManagerMise: adapter}, nil)
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	req := &dto.UpdateRequest{
 		ManagerIDs: []manager.ManagerID{manager.ManagerMise}, Strategy: dto.StrategyStable,
@@ -42,7 +42,7 @@ func TestBoundedUpdateRunsOneSelectedPackageAndDefersRemainder(t *testing.T) {
 func TestBoundedUpdateRejectsUnselectedManager(t *testing.T) {
 	uc := NewUseCase(&mockRepository{findByIDFunc: func(_ context.Context, id manager.ManagerID) (*manager.Manager, error) {
 		return &manager.Manager{ID: id, Name: string(id), Installed: true}, nil
-	}}, &mockLogger{}, map[manager.ManagerID]adapterm.Adapter{manager.ManagerHomebrew: &mockAdapter{}}, nil)
+	}}, &mockLogger{}, map[manager.ManagerID]output.ManagerAdapter{manager.ManagerHomebrew: &mockAdapter{}}, nil)
 	_, err := uc.Update(context.Background(), &dto.UpdateRequest{
 		ManagerIDs: []manager.ManagerID{manager.ManagerHomebrew}, Strategy: dto.StrategyStable,
 		Bounded: dto.BoundedUpdateOptions{Enabled: true, BatchSize: 1, StateFile: filepath.Join(t.TempDir(), "state.json")},

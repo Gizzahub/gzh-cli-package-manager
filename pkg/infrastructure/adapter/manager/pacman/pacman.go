@@ -13,7 +13,6 @@ import (
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
 	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager/cmdutil"
-	"github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager/version"
 )
 
 // Adapter implements the manager.Adapter interface for Pacman.
@@ -129,7 +128,7 @@ func (a *Adapter) ListPackages(ctx context.Context) ([]manager.Package, error) {
 		// Check if update is available
 		if availableVersion, hasUpdate := updateMap[pkgName]; hasUpdate {
 			pkg.AvailableVersion = availableVersion
-			pkg.UpdateType = version.DetermineUpdateType(pkgVersion, availableVersion)
+			pkg.UpdateType = manager.DetermineUpdateType(pkgVersion, availableVersion)
 		}
 
 		packages = append(packages, pkg)

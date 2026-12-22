@@ -5,9 +5,8 @@ import (
 	"testing"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
-	"github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/detector"
 )
 
 func TestUseCase_Update_PilotAndOutOfPilotScope(t *testing.T) {
@@ -24,8 +23,8 @@ func TestUseCase_Update_PilotAndOutOfPilotScope(t *testing.T) {
 						AvailableVersion: "145.0-1",
 					}}, nil
 				},
-				updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-					return &adapterm.UpdateResult{Success: true, UpdatedPackages: []string{testFirefoxPackageName}}, nil
+				updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+					return &output.UpdateResult{Success: true, UpdatedPackages: []string{testFirefoxPackageName}}, nil
 				},
 			},
 			wantSuccess:     true,
@@ -53,8 +52,8 @@ func TestUseCase_Update_PilotAndOutOfPilotScope(t *testing.T) {
 					t.Fatal("ListPackages should not be called for out-of-pilot managers")
 					return nil, nil
 				},
-				updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-					return &adapterm.UpdateResult{Success: true, UpdatedPackages: []string{testGitPackageName}}, nil
+				updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+					return &output.UpdateResult{Success: true, UpdatedPackages: []string{testGitPackageName}}, nil
 				},
 			},
 			wantSuccess:      true,
@@ -74,17 +73,15 @@ func TestUseCase_Update_PilotAndOutOfPilotScope(t *testing.T) {
 }
 
 func TestUseCase_Update_SkippedPipMetadataIsNotApplicable(t *testing.T) {
-	t.Setenv("CONDA_DEFAULT_ENV", "test-conda")
-	t.Setenv("CONDA_PREFIX", "/tmp/test-conda")
 	logger := &mockLogger{}
 	repo := &mockRepository{
 		findInstalledFunc: func(_ context.Context) ([]*manager.Manager, error) {
 			return []*manager.Manager{{ID: manager.ManagerPip, Name: testPipManagerName, Installed: true}}, nil
 		},
 	}
-	resp, err := NewUseCase(repo, logger, map[manager.ManagerID]adapterm.Adapter{
+	resp, err := NewUseCase(repo, logger, map[manager.ManagerID]output.ManagerAdapter{
 		manager.ManagerPip: &mockAdapter{},
-	}, detector.NewDetector(nil, logger)).Update(context.Background(), &dto.UpdateRequest{
+	}, condaDetector{}).Update(context.Background(), &dto.UpdateRequest{
 		All:      true,
 		Strategy: dto.StrategyStable,
 	})

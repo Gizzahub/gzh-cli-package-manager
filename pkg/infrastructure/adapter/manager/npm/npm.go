@@ -13,7 +13,6 @@ import (
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
 	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager/cmdutil"
-	"github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager/version"
 )
 
 // Adapter implements the manager.Adapter interface for NPM.
@@ -110,7 +109,7 @@ func (a *Adapter) ListPackages(ctx context.Context) ([]manager.Package, error) {
 		// Check if update is available
 		if outdated, hasUpdate := outdatedMap[name]; hasUpdate {
 			pkg.AvailableVersion = outdated.Latest
-			pkg.UpdateType = version.DetermineUpdateType(dep.Version, outdated.Latest)
+			pkg.UpdateType = manager.DetermineUpdateType(dep.Version, outdated.Latest)
 		}
 
 		packages = append(packages, pkg)

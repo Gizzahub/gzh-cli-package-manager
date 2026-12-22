@@ -10,15 +10,26 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/usecase/bootstrap"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	"github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/logger"
 )
 
 const (
 	testBrewManagerName   = "brew"
 	testMissingConfigPath = "/nonexistent/file.yaml"
 )
+
+// discardLogger implements output.Logger and drops every message.
+type discardLogger struct{}
+
+func (*discardLogger) Debug(_ context.Context, _ string, _ ...output.Field) {}
+
+func (*discardLogger) Info(_ context.Context, _ string, _ ...output.Field) {}
+
+func (*discardLogger) Warn(_ context.Context, _ string, _ ...output.Field) {}
+
+func (*discardLogger) Error(_ context.Context, _ string, _ error, _ ...output.Field) {}
 
 // mockManagerRepository is a test double for manager.Repository.
 type mockManagerRepository struct {
@@ -70,7 +81,7 @@ func TestBootstrap_InteractiveModePrefersDefaultConfig(t *testing.T) {
 			{ID: manager.ManagerHomebrew, Name: testBrewManagerName, Installed: true},
 		},
 	}
-	log := logger.NewStructuredLogger("test")
+	log := &discardLogger{}
 	uc := bootstrap.NewUseCase(mockRepo, log)
 
 	// Execute
@@ -96,7 +107,7 @@ func TestBootstrap_WithConfigFile(t *testing.T) {
 			{ID: manager.ManagerNPM, Name: "npm", Installed: true},
 		},
 	}
-	log := logger.NewStructuredLogger("test")
+	log := &discardLogger{}
 	uc := bootstrap.NewUseCase(mockRepo, log)
 
 	// Create temp config file
@@ -150,7 +161,7 @@ func TestBootstrap_DisabledManager(t *testing.T) {
 	mockRepo := &mockManagerRepository{
 		managers: []*manager.Manager{},
 	}
-	log := logger.NewStructuredLogger("test")
+	log := &discardLogger{}
 	uc := bootstrap.NewUseCase(mockRepo, log)
 
 	// Create temp config file with disabled manager
@@ -188,7 +199,7 @@ func TestBootstrap_AlreadyInstalledWithoutSkip(t *testing.T) {
 			{ID: manager.ManagerHomebrew, Name: testBrewManagerName, Installed: true},
 		},
 	}
-	log := logger.NewStructuredLogger("test")
+	log := &discardLogger{}
 	uc := bootstrap.NewUseCase(mockRepo, log)
 
 	// Create temp config file with skip_already_installed=false
@@ -227,7 +238,7 @@ func TestBootstrap_InstallationNotImplemented(t *testing.T) {
 	mockRepo := &mockManagerRepository{
 		managers: []*manager.Manager{}, // No managers installed
 	}
-	log := logger.NewStructuredLogger("test")
+	log := &discardLogger{}
 	uc := bootstrap.NewUseCase(mockRepo, log)
 
 	// Create temp config file
@@ -262,7 +273,7 @@ preferences:
 func TestBootstrap_NoConfigOrInteractive(t *testing.T) {
 	// Setup
 	mockRepo := &mockManagerRepository{}
-	log := logger.NewStructuredLogger("test")
+	log := &discardLogger{}
 	uc := bootstrap.NewUseCase(mockRepo, log)
 
 	// Execute
@@ -280,7 +291,7 @@ func TestBootstrap_NoConfigOrInteractive(t *testing.T) {
 func TestBootstrap_InvalidConfigFile(t *testing.T) {
 	// Setup
 	mockRepo := &mockManagerRepository{}
-	log := logger.NewStructuredLogger("test")
+	log := &discardLogger{}
 	uc := bootstrap.NewUseCase(mockRepo, log)
 
 	// Execute with non-existent file
@@ -297,7 +308,7 @@ func TestBootstrap_InvalidConfigFile(t *testing.T) {
 func TestBootstrap_InvalidYAML(t *testing.T) {
 	// Setup
 	mockRepo := &mockManagerRepository{}
-	log := logger.NewStructuredLogger("test")
+	log := &discardLogger{}
 	uc := bootstrap.NewUseCase(mockRepo, log)
 
 	// Create temp config file with invalid YAML
@@ -326,7 +337,7 @@ func TestBootstrap_RepositoryError(t *testing.T) {
 	mockRepo := &mockManagerRepository{
 		findErr: assert.AnError,
 	}
-	log := logger.NewStructuredLogger("test")
+	log := &discardLogger{}
 	uc := bootstrap.NewUseCase(mockRepo, log)
 
 	// Execute
@@ -348,7 +359,7 @@ func TestBootstrap_Summary(t *testing.T) {
 			{ID: manager.ManagerNPM, Name: "npm", Installed: false},
 		},
 	}
-	log := logger.NewStructuredLogger("test")
+	log := &discardLogger{}
 	uc := bootstrap.NewUseCase(mockRepo, log)
 
 	// Create temp config file
@@ -389,7 +400,7 @@ func TestBootstrap_FailOnError(t *testing.T) {
 	mockRepo := &mockManagerRepository{
 		managers: []*manager.Manager{}, // No managers installed
 	}
-	log := logger.NewStructuredLogger("test")
+	log := &discardLogger{}
 	uc := bootstrap.NewUseCase(mockRepo, log)
 
 	// Create temp config file with fail_on_error=true

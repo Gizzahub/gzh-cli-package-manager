@@ -12,44 +12,23 @@ import (
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 )
 
-// EnvironmentType represents the type of detected environment.
-type EnvironmentType string
-
-const (
-	// EnvNormal represents a normal environment without special handling.
-	EnvNormal EnvironmentType = "normal"
-
-	// EnvConda represents a conda/mamba environment.
-	EnvConda EnvironmentType = "conda"
-
-	// EnvVirtualenv represents a Python virtualenv.
-	EnvVirtualenv EnvironmentType = "virtualenv"
-
-	// EnvDocker represents execution inside a Docker container.
-	EnvDocker EnvironmentType = "docker"
-
-	// EnvWSL represents Windows Subsystem for Linux.
-	EnvWSL EnvironmentType = "wsl"
+// The environment types belong to the application port. These names keep
+// existing importers of this package compiling; each is the same type or value.
+type (
+	// EnvironmentType represents the type of detected environment.
+	EnvironmentType = output.EnvironmentType
+	// Environment contains information about the detected environment.
+	Environment = output.Environment
 )
 
-// Environment contains information about the detected environment.
-type Environment struct {
-	// Type is the primary environment type.
-	Type EnvironmentType
-
-	// Name is the name of the environment (e.g., conda env name).
-	Name string
-
-	// Path is the path to the environment (e.g., virtualenv path).
-	Path string
-
-	// IsPipSafe indicates whether pip operations are safe.
-	// For example, pip in conda environments may cause conflicts.
-	IsPipSafe bool
-
-	// Warnings contains any warnings about the environment.
-	Warnings []string
-}
+// Environment types of the application port.
+const (
+	EnvNormal     = output.EnvNormal
+	EnvConda      = output.EnvConda
+	EnvVirtualenv = output.EnvVirtualenv
+	EnvDocker     = output.EnvDocker
+	EnvWSL        = output.EnvWSL
+)
 
 // Detector detects the current runtime environment.
 type Detector struct {

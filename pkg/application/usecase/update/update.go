@@ -10,8 +10,6 @@ import (
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
-	"github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/detector"
 )
 
 const (
@@ -23,16 +21,17 @@ const (
 type UseCase struct {
 	managerRepo manager.Repository
 	logger      output.Logger
-	adapters    map[manager.ManagerID]adapterm.Adapter
-	envDetector *detector.Detector
+	adapters    map[manager.ManagerID]output.ManagerAdapter
+	envDetector output.EnvironmentDetector
 }
 
-// NewUseCase creates a new update use case.
+// NewUseCase creates a new update use case. A nil envDetector interface turns
+// environment detection off.
 func NewUseCase(
 	managerRepo manager.Repository,
 	logger output.Logger,
-	adapters map[manager.ManagerID]adapterm.Adapter,
-	envDetector *detector.Detector,
+	adapters map[manager.ManagerID]output.ManagerAdapter,
+	envDetector output.EnvironmentDetector,
 ) *UseCase {
 	return &UseCase{
 		managerRepo: managerRepo,
@@ -77,7 +76,7 @@ func (uc *UseCase) Update(ctx context.Context, req *dto.UpdateRequest) (*dto.Upd
 	}
 
 	// Detect environment for pip safety checks
-	var env *detector.Environment
+	var env *output.Environment
 	if uc.envDetector != nil {
 		env = uc.envDetector.Detect(ctx)
 		if len(env.Warnings) > 0 {
@@ -153,7 +152,7 @@ func (uc *UseCase) Update(ctx context.Context, req *dto.UpdateRequest) (*dto.Upd
 	}, nil
 }
 
-func shouldSkipPip(id manager.ManagerID, env *detector.Environment, allowConda bool) bool {
+func shouldSkipPip(id manager.ManagerID, env *output.Environment, allowConda bool) bool {
 	return id == manager.ManagerPip && env != nil && !env.IsPipSafe && !allowConda
 }
 
@@ -190,7 +189,7 @@ func (uc *UseCase) selectManagers(ctx context.Context, req *dto.UpdateRequest) (
 func (uc *UseCase) updateManager(
 	ctx context.Context,
 	mgr *manager.Manager,
-	opts adapterm.UpdateOptions,
+	opts output.UpdateOptions,
 ) *dto.ManagerUpdateResult {
 	startTime := time.Now()
 
@@ -247,19 +246,19 @@ func (uc *UseCase) updateManager(
 }
 
 // convertStrategy converts DTO strategy to adapter strategy.
-func (uc *UseCase) convertStrategy(dtoStrategy dto.UpdateStrategy) adapterm.UpdateStrategy {
+func (uc *UseCase) convertStrategy(dtoStrategy dto.UpdateStrategy) output.UpdateStrategy {
 	switch dtoStrategy {
 	case dto.StrategyLatest:
-		return adapterm.StrategyLatest
+		return output.StrategyLatest
 	case dto.StrategyStable:
-		return adapterm.StrategyStable
+		return output.StrategyStable
 	case dto.StrategyMinor:
-		return adapterm.StrategyMinor
+		return output.StrategyMinor
 	case dto.StrategyMicro:
-		return adapterm.StrategyMicro
+		return output.StrategyMicro
 	case dto.StrategyFixed:
-		return adapterm.StrategyFixed
+		return output.StrategyFixed
 	default:
-		return adapterm.StrategyStable // Default to stable
+		return output.StrategyStable // Default to stable
 	}
 }

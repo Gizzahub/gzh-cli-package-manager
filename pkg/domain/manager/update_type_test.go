@@ -1,13 +1,8 @@
-package version
+package manager
 
-import (
-	"testing"
-
-	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-)
+import "testing"
 
 const (
-	fixtureVersion100  = "1.0.0"
 	fixtureVersion1053 = "10.5.3"
 )
 
@@ -16,97 +11,97 @@ func TestDetermineUpdateType(t *testing.T) {
 		name    string
 		current string
 		latest  string
-		want    manager.UpdateType
+		want    UpdateType
 	}{
 		{
 			name:    "major version change",
 			current: fixtureVersion100,
 			latest:  "2.0.0",
-			want:    manager.UpdateMajor,
+			want:    UpdateMajor,
 		},
 		{
 			name:    "minor version change",
 			current: fixtureVersion100,
-			latest:  "1.1.0",
-			want:    manager.UpdateMinor,
+			latest:  fixtureVersion110,
+			want:    UpdateMinor,
 		},
 		{
 			name:    "patch version change",
 			current: fixtureVersion100,
 			latest:  "1.0.1",
-			want:    manager.UpdatePatch,
+			want:    UpdatePatch,
 		},
 		{
 			name:    "with v prefix",
 			current: "v1.0.0",
 			latest:  "v2.0.0",
-			want:    manager.UpdateMajor,
+			want:    UpdateMajor,
 		},
 		{
 			name:    "mixed v prefix",
 			current: "v1.0.0",
 			latest:  "2.0.0",
-			want:    manager.UpdateMajor,
+			want:    UpdateMajor,
 		},
 		{
 			name:    "same version",
 			current: fixtureVersion100,
 			latest:  fixtureVersion100,
-			want:    manager.UpdatePatch,
+			want:    UpdatePatch,
 		},
 		{
 			name:    "short version format major",
 			current: "1.0",
 			latest:  "2.0",
-			want:    manager.UpdateMajor,
+			want:    UpdateMajor,
 		},
 		{
 			name:    "short version format minor",
 			current: "1.0",
 			latest:  "1.1",
-			want:    manager.UpdateMinor,
+			want:    UpdateMinor,
 		},
 		{
 			name:    "single digit version",
 			current: "1",
 			latest:  "2",
-			want:    manager.UpdateMajor,
+			want:    UpdateMajor,
 		},
 		{
 			name:    "empty current",
 			current: "",
 			latest:  fixtureVersion100,
-			want:    manager.UpdateMajor,
+			want:    UpdateMajor,
 		},
 		{
 			name:    "empty latest",
 			current: fixtureVersion100,
 			latest:  "",
-			want:    manager.UpdateMajor,
+			want:    UpdateMajor,
 		},
 		{
 			name:    "both empty",
 			current: "",
 			latest:  "",
-			want:    manager.UpdatePatch,
+			want:    UpdatePatch,
 		},
 		{
 			name:    "complex version major",
 			current: fixtureVersion1053,
 			latest:  "11.0.0",
-			want:    manager.UpdateMajor,
+			want:    UpdateMajor,
 		},
 		{
 			name:    "complex version minor",
 			current: fixtureVersion1053,
 			latest:  "10.6.0",
-			want:    manager.UpdateMinor,
+			want:    UpdateMinor,
 		},
 		{
 			name:    "complex version patch",
 			current: fixtureVersion1053,
 			latest:  "10.5.4",
-			want:    manager.UpdatePatch,
+			want:    UpdatePatch,
 		},
 	}
 

@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
 )
 
 func TestUseCase_Update_NPMMetadataFidelity(t *testing.T) {
@@ -28,8 +28,8 @@ func TestUseCase_Update_NPMMetadataFidelity(t *testing.T) {
 						UpdateType:       manager.UpdateMinor,
 					}}, nil
 				},
-				updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-					return &adapterm.UpdateResult{Success: true}, nil
+				updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+					return &output.UpdateResult{Success: true}, nil
 				},
 			},
 			wantSuccess:      true,
@@ -45,8 +45,8 @@ func TestUseCase_Update_NPMMetadataFidelity(t *testing.T) {
 			managerName: testNPMManagerName,
 			dryRun:      true,
 			adapter: &mockAdapter{
-				updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-					return &adapterm.UpdateResult{Success: true}, nil
+				updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+					return &output.UpdateResult{Success: true}, nil
 				},
 			},
 			wantSuccess:      true,
@@ -68,8 +68,8 @@ func TestUseCase_Update_NPMMetadataFidelity(t *testing.T) {
 						AvailableVersion: testTypeScriptAvailableVer,
 					}}, nil
 				},
-				updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-					return &adapterm.UpdateResult{Success: true, UpdatedPackages: []string{testTypeScriptPackageName}}, nil
+				updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+					return &output.UpdateResult{Success: true, UpdatedPackages: []string{testTypeScriptPackageName}}, nil
 				},
 			},
 			wantSuccess:     true,
@@ -99,8 +99,8 @@ func TestUseCase_Update_NPMMetadataFidelity(t *testing.T) {
 						{Name: testReactPackageName, CurrentVersion: "18.0.0"},
 					}, nil
 				},
-				updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-					return &adapterm.UpdateResult{Success: true, UpdatedPackages: []string{testTypeScriptPackageName, testReactPackageName, "vue"}}, nil
+				updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+					return &output.UpdateResult{Success: true, UpdatedPackages: []string{testTypeScriptPackageName, testReactPackageName, "vue"}}, nil
 				},
 			},
 			wantSuccess:     true,
@@ -135,8 +135,8 @@ func TestUseCase_Update_NPMMetadataFidelity(t *testing.T) {
 			managerID:   manager.ManagerNPM,
 			managerName: testNPMManagerName,
 			adapter: &mockAdapter{
-				updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-					return &adapterm.UpdateResult{Success: true, UpdatedPackages: []string{testTypeScriptPackageName}}, nil
+				updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+					return &output.UpdateResult{Success: true, UpdatedPackages: []string{testTypeScriptPackageName}}, nil
 				},
 			},
 			wantSuccess:      true,
@@ -154,8 +154,8 @@ func TestUseCase_Update_NPMMetadataFidelity(t *testing.T) {
 				listPackagesFunc: func(_ context.Context) ([]manager.Package, error) {
 					return nil, listErr
 				},
-				updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-					return &adapterm.UpdateResult{Success: true, UpdatedPackages: []string{testTypeScriptPackageName}}, nil
+				updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+					return &output.UpdateResult{Success: true, UpdatedPackages: []string{testTypeScriptPackageName}}, nil
 				},
 			},
 			wantSuccess:      true,
@@ -171,8 +171,8 @@ func TestUseCase_Update_NPMMetadataFidelity(t *testing.T) {
 			managerID:   manager.ManagerNPM,
 			managerName: testNPMManagerName,
 			adapter: &mockAdapter{
-				updateFunc: func(_ context.Context, _ adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-					return &adapterm.UpdateResult{Success: false, UpdatedPackages: []string{testTypeScriptPackageName}}, updateErr
+				updateFunc: func(_ context.Context, _ output.UpdateOptions) (*output.UpdateResult, error) {
+					return &output.UpdateResult{Success: false, UpdatedPackages: []string{testTypeScriptPackageName}}, updateErr
 				},
 			},
 			wantSuccess:      false,

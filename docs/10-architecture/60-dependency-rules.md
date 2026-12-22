@@ -41,6 +41,9 @@ Presentation → Application → Domain ← Infrastructure
 
 **Validation**:
 
+`make lint-check` runs the depguard layer rules in `.golangci.yml` and fails on a direct import that
+breaks the direction, in tests too. The commands below also show indirect dependencies.
+
 ```bash
 # Check for dependency violations
 go list -test -deps ./pkg/domain/... | grep -E "(infrastructure|application|cmd)"

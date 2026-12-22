@@ -7,6 +7,7 @@ import (
 
 const (
 	fixtureVersion100 = "1.0.0"
+	fixtureVersion110 = "1.1.0"
 	fixtureVersion200 = "2.0.0"
 	fixtureVersion101 = "1.0.1"
 	fixturePackageOne = "pkg1"
@@ -113,7 +114,7 @@ func TestManager_UpdatableCount(t *testing.T) {
 			name: "all packages have updates",
 			packages: []Package{
 				{Name: fixturePackageOne, CurrentVersion: fixtureVersion100, AvailableVersion: fixtureVersion101, UpdateType: UpdatePatch},
-				{Name: fixturePackageTwo, CurrentVersion: fixtureVersion100, AvailableVersion: "1.1.0", UpdateType: UpdateMinor},
+				{Name: fixturePackageTwo, CurrentVersion: fixtureVersion100, AvailableVersion: fixtureVersion110, UpdateType: UpdateMinor},
 			},
 			want: 2,
 		},
@@ -163,7 +164,7 @@ func TestPackage_IsUpdateAvailable(t *testing.T) {
 		{
 			name:             "minor update available",
 			currentVersion:   fixtureVersion100,
-			availableVersion: "1.1.0",
+			availableVersion: fixtureVersion110,
 			updateType:       UpdateMinor,
 			want:             true,
 		},

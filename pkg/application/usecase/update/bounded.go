@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
 )
 
 type boundedItem struct {
@@ -231,7 +231,7 @@ func boundedFingerprint(managers []*manager.Manager, req *dto.UpdateRequest) (st
 	type entry struct {
 		ID       manager.ManagerID
 		Packages []string
-		Policy   adapterm.UpdateOptions
+		Policy   output.UpdateOptions
 	}
 	entries := make([]entry, 0, len(managers))
 	for _, mgr := range managers {

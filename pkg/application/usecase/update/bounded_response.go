@@ -2,11 +2,11 @@ package update
 
 import (
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
 )
 
-func resolvedBoundedOptions(id manager.ManagerID, req *dto.UpdateRequest) adapterm.UpdateOptions {
+func resolvedBoundedOptions(id manager.ManagerID, req *dto.UpdateRequest) output.UpdateOptions {
 	opts := (&UseCase{}).updateOptions(id, req)
 	opts.DryRun = false
 	return opts

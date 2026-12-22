@@ -3,35 +3,31 @@ package manager
 import (
 	"context"
 
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
 )
 
-// Adapter defines the interface for package manager adapters.
-// Each package manager (Homebrew, asdf, npm, etc.) implements this interface.
-type Adapter interface {
-	// Detect checks if the package manager is installed on the system.
-	Detect(ctx context.Context) (bool, error)
+// The update port belongs to the application layer. These names keep existing
+// importers of this package compiling; each is the same type or value.
+type (
+	// Adapter is the port that each package manager adapter implements.
+	Adapter = output.ManagerAdapter
+	// UpdateOptions contains options for updating packages.
+	UpdateOptions = output.UpdateOptions
+	// UpdateStrategy defines how packages should be updated.
+	UpdateStrategy = output.UpdateStrategy
+	// UpdateResult contains the result of an update operation.
+	UpdateResult = output.UpdateResult
+)
 
-	// GetVersion retrieves the version of the installed package manager.
-	GetVersion(ctx context.Context) (string, error)
-
-	// GetBinaryPath returns the path to the package manager binary.
-	GetBinaryPath(ctx context.Context) (string, error)
-
-	// GetConfigPath returns the path to the package manager configuration.
-	GetConfigPath(ctx context.Context) (string, error)
-
-	// ListPackages retrieves all packages managed by this manager.
-	ListPackages(ctx context.Context) ([]manager.Package, error)
-
-	// CheckHealth performs best-effort health checks on the package manager.
-	// Probe failures are reported as StatusDegraded with a nil error; callers
-	// should use the returned status, rather than error, for health state.
-	CheckHealth(ctx context.Context) (manager.Status, error)
-
-	// Update performs update operations on the package manager and its packages.
-	Update(ctx context.Context, opts UpdateOptions) (*UpdateResult, error)
-}
+// Update strategies of the application port.
+const (
+	StrategyLatest = output.StrategyLatest
+	StrategyStable = output.StrategyStable
+	StrategyMinor  = output.StrategyMinor
+	StrategyMicro  = output.StrategyMicro
+	StrategyFixed  = output.StrategyFixed
+)
 
 // Searcher is an optional capability for managers that support package search.
 // Winget, Scoop, and Chocolatey implement this interface for per-manager CLI.
@@ -82,58 +78,4 @@ type BucketManager interface {
 	AddBucket(ctx context.Context, name, url string) error
 	// RemoveBucket removes a bucket by name.
 	RemoveBucket(ctx context.Context, name string) error
-}
-
-// UpdateOptions contains options for updating packages.
-type UpdateOptions struct {
-	// Bump permits mise to rewrite version requests explicitly.
-	Bump bool
-
-	// MiseDir and MiseLocal select the mise configuration scope.
-	MiseDir   string
-	MiseLocal bool
-	// DryRun performs a dry run without actually updating.
-	DryRun bool
-
-	// Packages lists specific packages to update.
-	// If empty, all packages are updated.
-	Packages []string
-
-	// Strategy specifies the update strategy.
-	Strategy UpdateStrategy
-}
-
-// UpdateStrategy defines how packages should be updated.
-type UpdateStrategy string
-
-const (
-	// StrategyLatest updates to the latest version (including pre-releases).
-	StrategyLatest UpdateStrategy = "latest"
-
-	// StrategyStable updates to the latest stable version only.
-	StrategyStable UpdateStrategy = "stable"
-
-	// StrategyMinor updates to the latest minor version (no major updates).
-	StrategyMinor UpdateStrategy = "minor"
-
-	// StrategyMicro permits patch updates only.
-	StrategyMicro UpdateStrategy = "micro"
-
-	// StrategyFixed does not update, only shows available updates.
-	StrategyFixed UpdateStrategy = "fixed"
-)
-
-// UpdateResult contains the result of an update operation.
-type UpdateResult struct {
-	// Success indicates if the update succeeded.
-	Success bool
-
-	// UpdatedPackages lists packages that were updated.
-	UpdatedPackages []string
-
-	// FailedPackages lists packages that failed to update.
-	FailedPackages []string
-
-	// Message contains a human-readable status message.
-	Message string
 }

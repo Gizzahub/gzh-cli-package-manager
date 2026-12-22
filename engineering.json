@@ -13,7 +13,7 @@
     "go": {
       "build": {"command": "make build"},
       "static": {"command": "make lint-check"},
-      "structure": {"command": "go list -deps ./..."},
+      "structure": {"command": "make lint-check"},
       "test": {"command": "make test"}
     }
   }

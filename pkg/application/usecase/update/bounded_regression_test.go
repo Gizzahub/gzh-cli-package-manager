@@ -10,17 +10,17 @@ import (
 	"testing"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
 )
 
 func TestBoundedResumeCountsOnlyNativeChangesThisRun(t *testing.T) {
-	adapter := &mockAdapter{updateFunc: func(_ context.Context, opts adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
-		return &adapterm.UpdateResult{Success: true, UpdatedPackages: opts.Packages}, nil
+	adapter := &mockAdapter{updateFunc: func(_ context.Context, opts output.UpdateOptions) (*output.UpdateResult, error) {
+		return &output.UpdateResult{Success: true, UpdatedPackages: opts.Packages}, nil
 	}}
 	uc := NewUseCase(&mockRepository{findByIDFunc: func(_ context.Context, id manager.ManagerID) (*manager.Manager, error) {
 		return &manager.Manager{ID: id, Installed: true}, nil
-	}}, &mockLogger{}, map[manager.ManagerID]adapterm.Adapter{manager.ManagerMise: adapter}, nil)
+	}}, &mockLogger{}, map[manager.ManagerID]output.ManagerAdapter{manager.ManagerMise: adapter}, nil)
 	req := &dto.UpdateRequest{ManagerIDs: []manager.ManagerID{manager.ManagerMise}, Strategy: dto.StrategyStable, MiseTools: []string{"go", "jq"}, Bounded: dto.BoundedUpdateOptions{Enabled: true, BatchSize: 1, StateFile: filepath.Join(t.TempDir(), "state.json")}}
 	first, err := uc.Update(context.Background(), req)
 	if err != nil {
@@ -80,16 +80,16 @@ func TestBoundedDryRunPreservesPendingState(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := 0
-	adapter := &mockAdapter{updateFunc: func(_ context.Context, opts adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+	adapter := &mockAdapter{updateFunc: func(_ context.Context, opts output.UpdateOptions) (*output.UpdateResult, error) {
 		calls++
 		if !opts.DryRun || len(opts.Packages) != 1 {
 			t.Fatal("preview lost selection or dry-run")
 		}
-		return &adapterm.UpdateResult{Success: true, Message: "go candidate"}, nil
+		return &output.UpdateResult{Success: true, Message: "go candidate"}, nil
 	}}
 	uc := NewUseCase(&mockRepository{findByIDFunc: func(_ context.Context, id manager.ManagerID) (*manager.Manager, error) {
 		return &manager.Manager{ID: id, Installed: true}, nil
-	}}, &mockLogger{}, map[manager.ManagerID]adapterm.Adapter{manager.ManagerMise: adapter}, nil)
+	}}, &mockLogger{}, map[manager.ManagerID]output.ManagerAdapter{manager.ManagerMise: adapter}, nil)
 	if _, updateErr := uc.Update(context.Background(), req); updateErr != nil {
 		t.Fatal(updateErr)
 	}

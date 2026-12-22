@@ -6,8 +6,6 @@ import (
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
-	"github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager/version"
 )
 
 func isMetadataPilot(id manager.ManagerID) bool {
@@ -21,7 +19,7 @@ func isMetadataPilot(id manager.ManagerID) bool {
 
 func (uc *UseCase) preUpdateSnapshot(
 	ctx context.Context,
-	adapter adapterm.Adapter,
+	adapter output.ManagerAdapter,
 	mgr *manager.Manager,
 	dryRun bool,
 ) map[string]manager.Package {
@@ -52,7 +50,7 @@ func applyUpdateMetadata(
 	result *dto.ManagerUpdateResult,
 	id manager.ManagerID,
 	snapshot map[string]manager.Package,
-	updateResult *adapterm.UpdateResult,
+	updateResult *output.UpdateResult,
 ) {
 	if !isMetadataPilot(id) {
 		result.PackageCorrelation = dto.CorrelationOutOfPilot
@@ -102,7 +100,7 @@ func packageUpdateFromSnapshot(name string, pkg *manager.Package) dto.PackageUpd
 		update.NewVersionPresence = dto.PresenceObserved
 	}
 	if update.OldVersionPresence == dto.PresenceObserved && update.NewVersionPresence == dto.PresenceObserved {
-		update.UpdateType = version.DetermineUpdateType(update.OldVersion, update.NewVersion)
+		update.UpdateType = manager.DetermineUpdateType(update.OldVersion, update.NewVersion)
 		update.UpdateTypePresence = dto.PresenceDerived
 	}
 	return update

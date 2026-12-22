@@ -44,6 +44,32 @@ linters:
           deny:
             - pkg: io/ioutil
               desc: Use io or os instead of deprecated io/ioutil
+        # The layer direction of docs/10-architecture/60-dependency-rules.md.
+        # Use /** in files: /**/*.go misses files directly in the directory.
+        domain-layer:
+          files:
+            - "**/pkg/domain/**"
+          deny:
+            - pkg: github.com/gizzahub/gzh-cli-package-manager/pkg/application
+              desc: The domain layer imports no other layer
+            - pkg: github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure
+              desc: The domain layer imports no other layer
+            - pkg: github.com/gizzahub/gzh-cli-package-manager/cmd
+              desc: The domain layer imports no other layer
+        application-layer:
+          files:
+            - "**/pkg/application/**"
+          deny:
+            - pkg: github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure
+              desc: Depend on a port in pkg/application/port instead
+            - pkg: github.com/gizzahub/gzh-cli-package-manager/cmd
+              desc: The application layer does not import the presentation layer
+        infrastructure-layer:
+          files:
+            - "**/pkg/infrastructure/**"
+          deny:
+            - pkg: github.com/gizzahub/gzh-cli-package-manager/cmd
+              desc: The infrastructure layer does not import the presentation layer
     dupl:
       threshold: 100
     errcheck:

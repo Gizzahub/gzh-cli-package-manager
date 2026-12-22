@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
-	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
 )
 
 const policyWorkspace = "/workspace"
@@ -18,11 +18,11 @@ func TestUpdatePreflightsAllPoliciesBeforeMutation(t *testing.T) {
 			repo := &mockRepository{findInstalledFunc: func(context.Context) ([]*manager.Manager, error) {
 				return []*manager.Manager{{ID: manager.ManagerMise, Installed: true}, {ID: manager.ManagerHomebrew, Installed: true}}, nil
 			}}
-			adapter := &mockAdapter{updateFunc: func(context.Context, adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+			adapter := &mockAdapter{updateFunc: func(context.Context, output.UpdateOptions) (*output.UpdateResult, error) {
 				calls++
-				return &adapterm.UpdateResult{Success: true}, nil
+				return &output.UpdateResult{Success: true}, nil
 			}}
-			uc := NewUseCase(repo, &mockLogger{}, map[manager.ManagerID]adapterm.Adapter{
+			uc := NewUseCase(repo, &mockLogger{}, map[manager.ManagerID]output.ManagerAdapter{
 				manager.ManagerMise: adapter, manager.ManagerHomebrew: adapter,
 			}, nil)
 			if _, err := uc.Update(context.Background(), &dto.UpdateRequest{All: true, Strategy: strategy}); err == nil || calls != 0 {
@@ -33,22 +33,22 @@ func TestUpdatePreflightsAllPoliciesBeforeMutation(t *testing.T) {
 }
 
 func TestPerManagerPoliciesPropagateMiseBumpAndScope(t *testing.T) {
-	var received adapterm.UpdateOptions
+	var received output.UpdateOptions
 	repo := &mockRepository{findInstalledFunc: func(context.Context) ([]*manager.Manager, error) {
 		return []*manager.Manager{{ID: manager.ManagerMise, Installed: true}}, nil
 	}}
-	adapter := &mockAdapter{updateFunc: func(_ context.Context, opts adapterm.UpdateOptions) (*adapterm.UpdateResult, error) {
+	adapter := &mockAdapter{updateFunc: func(_ context.Context, opts output.UpdateOptions) (*output.UpdateResult, error) {
 		received = opts
-		return &adapterm.UpdateResult{Success: true, Message: "native preview"}, nil
+		return &output.UpdateResult{Success: true, Message: "native preview"}, nil
 	}}
-	uc := NewUseCase(repo, &mockLogger{}, map[manager.ManagerID]adapterm.Adapter{manager.ManagerMise: adapter}, nil)
+	uc := NewUseCase(repo, &mockLogger{}, map[manager.ManagerID]output.ManagerAdapter{manager.ManagerMise: adapter}, nil)
 	response, err := uc.Update(context.Background(), &dto.UpdateRequest{
 		All: true, DryRun: true, Strategy: dto.StrategyStable,
 		Policies: map[manager.ManagerID]dto.UpdatePolicy{manager.ManagerMise: {
 			Strategy: dto.StrategyMicro, Bump: true, MiseDir: policyWorkspace, MiseLocal: true,
 		}},
 	})
-	if err != nil || !received.Bump || !received.DryRun || !received.MiseLocal || received.MiseDir != policyWorkspace || received.Strategy != adapterm.StrategyMicro {
+	if err != nil || !received.Bump || !received.DryRun || !received.MiseLocal || received.MiseDir != policyWorkspace || received.Strategy != output.StrategyMicro {
 		t.Fatalf("options=%#v err=%v", received, err)
 	}
 	if response.Results[0].Message != "native preview" {
