@@ -7,25 +7,17 @@
 All package manager adapters implement a common interface:
 
 ```go
-// pkg/infrastructure/adapter/manager/adapter.go
-package manager
+// pkg/application/port/output/manager_adapter.go
+package output
 
 type ManagerAdapter interface {
-    // Detection
     Detect(ctx context.Context) (bool, error)
     GetVersion(ctx context.Context) (string, error)
-    IsHealthy(ctx context.Context) (bool, error)
-
-    // Update operations
+    GetBinaryPath(ctx context.Context) (string, error)
+    GetConfigPath(ctx context.Context) (string, error)
+    ListPackages(ctx context.Context) ([]manager.Package, error)
+    CheckHealth(ctx context.Context) (manager.Status, error)
     Update(ctx context.Context, opts UpdateOptions) (*UpdateResult, error)
-    ListUpdatable(ctx context.Context) ([]Package, error)
-
-    // Package information
-    ListInstalled(ctx context.Context) ([]Package, error)
-    GetPackageInfo(ctx context.Context, name string) (*PackageInfo, error)
-
-    // Maintenance
-    Clean(ctx context.Context) (*CleanResult, error)
 }
 ```
 
