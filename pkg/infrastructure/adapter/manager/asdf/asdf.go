@@ -217,12 +217,18 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 		return result, nil
 	}
 
-	// Update installed tools to latest when possible
+	// asdf 0.16+ and package-manager installs refuse "asdf update", so a failure
+	// is reported without failing the plugin update that already succeeded.
 	updateRes, err := a.executor.Execute(ctx, "asdf", "update")
-	if err == nil && updateRes.ExitCode == 0 {
-		result.Message = "asdf plugins and runtime updated"
+	if updateErr := cmdutil.CheckResult(updateRes, err, "asdf update"); updateErr != nil {
+		fields := []output.Field{{Key: "reason", Value: updateErr.Error()}}
+		if updateRes != nil {
+			fields = append(fields, output.Field{Key: "stderr", Value: strings.TrimSpace(updateRes.Stderr)})
+		}
+		a.logger.Warn(ctx, "asdf plugins updated, but asdf itself was not updated", fields...)
+		result.Message = fmt.Sprintf("asdf plugins updated; asdf itself was not updated: %v", updateErr)
 		return result, nil
 	}
-	result.Message = "asdf plugins updated"
+	result.Message = "asdf plugins and runtime updated"
 	return result, nil
 }

@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
@@ -23,7 +22,6 @@ const (
 	formatFlag   = "--format=json"
 	outdatedFlag = "--outdated"
 	checkCommand = "check"
-	freezeFormat = "--format=freeze"
 	installArg   = "install"
 	upgradeFlag  = "--upgrade"
 
@@ -206,9 +204,16 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 		return result, nil
 	}
 
+	cmd := a.getPipCommand(ctx)
 	packages := opts.Packages
 	if len(packages) == 0 {
-		packages = a.discoverOutdatedPackages(ctx)
+		outdated, err := a.discoverOutdatedPackages(ctx, cmd)
+		if err != nil {
+			result.Success = false
+			result.Message = fmt.Sprintf("pip outdated lookup failed: %v", err)
+			return result, fmt.Errorf("pip update failed: %w", err)
+		}
+		packages = outdated
 	}
 	if len(packages) == 0 {
 		result.Message = noOutdatedPackagesMessage
@@ -216,7 +221,7 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 	}
 
 	args := append([]string{installArg, upgradeFlag}, packages...)
-	execResult, err := a.executor.Execute(ctx, pipCommand, args...)
+	execResult, err := a.executor.Execute(ctx, cmd, args...)
 	if err != nil {
 		result.Success = false
 		result.Message = fmt.Sprintf("pip install --upgrade failed: %v", err)
@@ -232,22 +237,26 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 	return result, nil
 }
 
-func (a *Adapter) discoverOutdatedPackages(ctx context.Context) []string {
-	listRes, err := a.executor.Execute(ctx, pipCommand, listArg, outdatedFlag, freezeFormat)
-	if err != nil || listRes.ExitCode != 0 || strings.TrimSpace(listRes.Stdout) == "" {
-		return nil
+func (a *Adapter) discoverOutdatedPackages(ctx context.Context, cmd string) ([]string, error) {
+	const operation = "list outdated pip packages"
+
+	listRes, err := a.executor.Execute(ctx, cmd, listArg, outdatedFlag, formatFlag)
+	if checkErr := cmdutil.CheckResult(listRes, err, operation); checkErr != nil {
+		return nil, checkErr
 	}
 
-	packages := make([]string, 0)
-	for _, line := range strings.Split(listRes.Stdout, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		name := strings.Split(line, "==")[0]
-		if name != "" {
-			packages = append(packages, name)
+	var outdated []struct {
+		Name string `json:"name"`
+	}
+	if parseErr := cmdutil.UnmarshalJSON(listRes, &outdated, operation); parseErr != nil {
+		return nil, parseErr
+	}
+
+	packages := make([]string, 0, len(outdated))
+	for _, pkg := range outdated {
+		if pkg.Name != "" {
+			packages = append(packages, pkg.Name)
 		}
 	}
-	return packages
+	return packages, nil
 }

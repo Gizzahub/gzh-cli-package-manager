@@ -511,6 +511,28 @@ func TestAdapter_Update(t *testing.T) {
 	}
 }
 
+func TestAdapter_UpdateSelfUpdateFailureKeepsPluginUpdate(t *testing.T) {
+	execFunc := func(_ context.Context, _ string, args ...string) (*output.ExecutionResult, error) {
+		if len(args) == 1 && args[0] == "update" {
+			return testutil.FailureResult(1, "self-update unsupported"), nil
+		}
+		return testutil.SuccessResult(""), nil
+	}
+	adapter := NewAdapter(testutil.NewMockExecutor(execFunc), testutil.NewMockLogger())
+
+	result, err := adapter.Update(context.Background(), adapterm.UpdateOptions{})
+	if err != nil {
+		t.Fatalf("Update() error = %v, want nil", err)
+	}
+	if result == nil || !result.Success {
+		t.Fatalf("Update() result = %#v, want success", result)
+	}
+	const want = "asdf plugins updated; asdf itself was not updated: asdf update failed: self-update unsupported"
+	if result.Message != want {
+		t.Errorf("Message = %q, want %q", result.Message, want)
+	}
+}
+
 func TestAdapter_Detect_ExecutorError(t *testing.T) {
 	execFunc := func(_ context.Context, _ string, _ ...string) (*output.ExecutionResult, error) {
 		return nil, errMockExecution

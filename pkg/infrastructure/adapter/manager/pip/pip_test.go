@@ -550,6 +550,8 @@ func TestAdapter_Update(t *testing.T) {
 func TestAdapter_UpdateNonDryRunContracts(t *testing.T) {
 	discoveryErr := errors.New("discovery failed")
 	installErr := errors.New("install failed")
+	whichPip3 := pipCommandCall{command: whichCommand, args: []string{pip3Command}, result: testutil.SuccessResult(testPip3BinaryPath)}
+	outdatedArgs := []string{listArg, outdatedFlag, formatFlag}
 	tests := []struct {
 		calls []pipCommandCall
 		name  string
@@ -561,36 +563,47 @@ func TestAdapter_UpdateNonDryRunContracts(t *testing.T) {
 			opts: adapterm.UpdateOptions{Packages: []string{testPipPackage}},
 			want: pipUpdateExpectation{success: true, updated: []string{testPipPackage}, message: "pip packages upgraded"},
 			calls: []pipCommandCall{
-				{command: pipCommand, args: []string{installArg, upgradeFlag, testPipPackage}, result: testutil.SuccessResult("")},
+				whichPip3,
+				{command: pip3Command, args: []string{installArg, upgradeFlag, testPipPackage}, result: testutil.SuccessResult("")},
 			},
 		},
 		{
-			name: "discovered packages preserve order",
+			name: "pip3-only machine upgrades discovered JSON packages in order",
 			want: pipUpdateExpectation{success: true, updated: []string{testPipPackage, "flask"}, message: "pip packages upgraded"},
 			calls: []pipCommandCall{
-				{command: pipCommand, args: []string{listArg, outdatedFlag, freezeFormat}, result: testutil.SuccessResult(testPipPackage + "==2.28.0\n flask==3.0.0 \n\n")},
-				{command: pipCommand, args: []string{installArg, upgradeFlag, testPipPackage, "flask"}, result: testutil.SuccessResult("")},
+				whichPip3,
+				{command: pip3Command, args: outdatedArgs, result: &output.ExecutionResult{
+					Stdout: `[{"name": "requests", "version": "2.28.0", "latest_version": "2.31.0"}, {"name": "flask"}]`,
+					Stderr: "[notice] A new release of pip is available",
+				}},
+				{command: pip3Command, args: []string{installArg, upgradeFlag, testPipPackage, "flask"}, result: testutil.SuccessResult("")},
+			},
+		},
+		{
+			name: "pip is used when pip3 is missing",
+			want: pipUpdateExpectation{success: true, updated: []string{}, message: noOutdatedPackagesMessage},
+			calls: []pipCommandCall{
+				{command: whichCommand, args: []string{pip3Command}, result: &output.ExecutionResult{ExitCode: 1}},
+				{command: pipCommand, args: outdatedArgs, result: testutil.SuccessResult("[]")},
 			},
 		},
 		{
 			name: "empty discovery has no install",
 			want: pipUpdateExpectation{success: true, updated: []string{}, message: noOutdatedPackagesMessage},
 			calls: []pipCommandCall{
-				{command: pipCommand, args: []string{listArg, outdatedFlag, freezeFormat}, result: testutil.SuccessResult(" \n")},
+				whichPip3,
+				{command: pip3Command, args: outdatedArgs, result: testutil.SuccessResult("[]\n")},
 			},
 		},
 		{
-			name: "discovery error has no install",
-			want: pipUpdateExpectation{success: true, updated: []string{}, message: noOutdatedPackagesMessage},
-			calls: []pipCommandCall{
-				{command: pipCommand, args: []string{listArg, outdatedFlag, freezeFormat}, err: discoveryErr},
+			name: "discovery error is returned",
+			want: pipUpdateExpectation{
+				err: discoveryErr, success: false, updated: []string{},
+				message: "pip outdated lookup failed: list outdated pip packages: discovery failed",
 			},
-		},
-		{
-			name: "nonzero discovery has no install",
-			want: pipUpdateExpectation{success: true, updated: []string{}, message: noOutdatedPackagesMessage},
 			calls: []pipCommandCall{
-				{command: pipCommand, args: []string{listArg, outdatedFlag, freezeFormat}, result: &output.ExecutionResult{ExitCode: 1}},
+				whichPip3,
+				{command: pip3Command, args: outdatedArgs, err: discoveryErr},
 			},
 		},
 		{
@@ -598,7 +611,8 @@ func TestAdapter_UpdateNonDryRunContracts(t *testing.T) {
 			opts: adapterm.UpdateOptions{Packages: []string{testPipPackage}},
 			want: pipUpdateExpectation{err: installErr, success: false, updated: []string{}, message: "pip install --upgrade failed: install failed"},
 			calls: []pipCommandCall{
-				{command: pipCommand, args: []string{installArg, upgradeFlag, testPipPackage}, err: installErr},
+				whichPip3,
+				{command: pip3Command, args: []string{installArg, upgradeFlag, testPipPackage}, err: installErr},
 			},
 		},
 		{
@@ -606,7 +620,8 @@ func TestAdapter_UpdateNonDryRunContracts(t *testing.T) {
 			opts: adapterm.UpdateOptions{Packages: []string{testPipPackage}},
 			want: pipUpdateExpectation{success: false, updated: []string{}, message: "pip upgrade failed: permission denied"},
 			calls: []pipCommandCall{
-				{command: pipCommand, args: []string{installArg, upgradeFlag, testPipPackage}, result: &output.ExecutionResult{ExitCode: 1, Stderr: "permission denied"}},
+				whichPip3,
+				{command: pip3Command, args: []string{installArg, upgradeFlag, testPipPackage}, result: &output.ExecutionResult{ExitCode: 1, Stderr: "permission denied"}},
 			},
 		},
 	}
@@ -618,6 +633,36 @@ func TestAdapter_UpdateNonDryRunContracts(t *testing.T) {
 			verify()
 
 			assertPipUpdateResult(t, result, err, tt.want)
+		})
+	}
+}
+
+func TestAdapter_UpdateRejectsUnusableOutdatedOutput(t *testing.T) {
+	tests := []struct {
+		result *output.ExecutionResult
+		name   string
+	}{
+		{name: "nonzero exit", result: testutil.FailureResult(1, "lookup broke")},
+		{name: "malformed JSON", result: testutil.SuccessResult("not valid json")},
+		{name: "empty output", result: testutil.SuccessResult("")},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			executor, verify := newPipCommandExecutor(t, []pipCommandCall{
+				{command: whichCommand, args: []string{pip3Command}, result: testutil.SuccessResult(testPip3BinaryPath)},
+				{command: pip3Command, args: []string{listArg, outdatedFlag, formatFlag}, result: tt.result},
+			})
+			adapter := NewAdapter(testutil.NewMockExecutor(executor), testutil.NewMockLogger())
+			result, err := adapter.Update(context.Background(), adapterm.UpdateOptions{})
+			verify()
+
+			if err == nil {
+				t.Fatal("Update() error = nil, want error")
+			}
+			if result == nil || result.Success {
+				t.Fatalf("Update() result = %#v, want failure", result)
+			}
 		})
 	}
 }
