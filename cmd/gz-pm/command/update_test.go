@@ -129,6 +129,19 @@ func TestDisplayUpdateText(t *testing.T) {
 			},
 		},
 		{
+			name: "success message replaces the no-updates line",
+			response: &dto.UpdateResponse{
+				Results: []*dto.ManagerUpdateResult{{
+					Name:    testUpdateManagerName,
+					Success: true,
+					Message: "No outdated pip packages found",
+				}},
+				Summary: &dto.UpdateSummary{TotalManagers: 1, SuccessfulManagers: 1},
+			},
+			contains: []string{"   No outdated pip packages found"},
+			absent:   []string{testUpdateNoPackagesMessage, testUpdateErrorPrefix},
+		},
+		{
 			name: "failure shows only error details",
 			response: &dto.UpdateResponse{
 				Results: []*dto.ManagerUpdateResult{{

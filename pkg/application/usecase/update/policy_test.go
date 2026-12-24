@@ -56,6 +56,40 @@ func TestPerManagerPoliciesPropagateMiseBumpAndScope(t *testing.T) {
 	}
 }
 
+func TestUpdateKeepsNativeMessage(t *testing.T) {
+	const nativeMessage = "native message"
+
+	tests := []struct {
+		name        string
+		success     bool
+		wantMessage string
+		wantError   string
+	}{
+		{name: "success is a message", success: true, wantMessage: nativeMessage},
+		{name: "failure is only an error", wantError: nativeMessage},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &mockRepository{findInstalledFunc: func(context.Context) ([]*manager.Manager, error) {
+				return []*manager.Manager{{ID: manager.ManagerASDF, Installed: true}}, nil
+			}}
+			adapter := &mockAdapter{updateFunc: func(context.Context, output.UpdateOptions) (*output.UpdateResult, error) {
+				return &output.UpdateResult{Success: tt.success, Message: nativeMessage}, nil
+			}}
+			uc := NewUseCase(repo, &mockLogger{}, map[manager.ManagerID]output.ManagerAdapter{manager.ManagerASDF: adapter}, nil)
+
+			response, err := uc.Update(context.Background(), &dto.UpdateRequest{All: true})
+			if err != nil {
+				t.Fatalf("Update() error = %v", err)
+			}
+			if got := response.Results[0]; got.Message != tt.wantMessage || got.Error != tt.wantError {
+				t.Errorf("Message = %q, Error = %q, want %q, %q", got.Message, got.Error, tt.wantMessage, tt.wantError)
+			}
+		})
+	}
+}
+
 func TestBumpRejectsUnsupportedManagersAndFixed(t *testing.T) {
 	uc := &UseCase{}
 	for _, id := range []manager.ManagerID{manager.ManagerHomebrew, manager.ManagerMise} {

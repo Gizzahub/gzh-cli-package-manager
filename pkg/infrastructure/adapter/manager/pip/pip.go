@@ -5,7 +5,6 @@ package pip
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
@@ -113,22 +112,13 @@ func (a *Adapter) ListPackages(ctx context.Context) ([]manager.Package, error) {
 	}
 
 	// Get outdated packages
-	outdatedResult, err := a.executor.Execute(ctx, cmd, listArg, outdatedFlag, formatFlag)
-	outdatedMap := make(map[string]string)
-	if err == nil && outdatedResult.ExitCode == 0 {
-		type outdatedPackage struct {
-			Name           string `json:"name"`
-			Version        string `json:"version"`
-			LatestVersion  string `json:"latest_version"`
-			LatestFileType string `json:"latest_filetype"`
-		}
-
-		var outdated []outdatedPackage
-		if err := json.Unmarshal([]byte(outdatedResult.Stdout), &outdated); err == nil {
-			for _, pkg := range outdated {
-				outdatedMap[pkg.Name] = pkg.LatestVersion
-			}
-		}
+	outdated, err := a.listOutdated(ctx, cmd)
+	if err != nil {
+		a.logger.Warn(ctx, "Failed to check outdated pip packages", output.Field{Key: "error", Value: err.Error()})
+	}
+	outdatedMap := make(map[string]string, len(outdated))
+	for _, pkg := range outdated {
+		outdatedMap[pkg.Name] = pkg.LatestVersion
 	}
 
 	// Build package list
@@ -237,7 +227,12 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 	return result, nil
 }
 
-func (a *Adapter) discoverOutdatedPackages(ctx context.Context, cmd string) ([]string, error) {
+type outdatedPackage struct {
+	Name          string `json:"name"`
+	LatestVersion string `json:"latest_version"`
+}
+
+func (a *Adapter) listOutdated(ctx context.Context, cmd string) ([]outdatedPackage, error) {
 	const operation = "list outdated pip packages"
 
 	listRes, err := a.executor.Execute(ctx, cmd, listArg, outdatedFlag, formatFlag)
@@ -245,11 +240,17 @@ func (a *Adapter) discoverOutdatedPackages(ctx context.Context, cmd string) ([]s
 		return nil, checkErr
 	}
 
-	var outdated []struct {
-		Name string `json:"name"`
-	}
+	var outdated []outdatedPackage
 	if parseErr := cmdutil.UnmarshalJSON(listRes, &outdated, operation); parseErr != nil {
 		return nil, parseErr
+	}
+	return outdated, nil
+}
+
+func (a *Adapter) discoverOutdatedPackages(ctx context.Context, cmd string) ([]string, error) {
+	outdated, err := a.listOutdated(ctx, cmd)
+	if err != nil {
+		return nil, err
 	}
 
 	packages := make([]string, 0, len(outdated))

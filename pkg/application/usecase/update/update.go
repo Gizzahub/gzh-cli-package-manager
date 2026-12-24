@@ -224,7 +224,7 @@ func (uc *UseCase) updateManager(
 	}
 
 	result.Success = updateResult.Success
-	if mgr.ID == manager.ManagerMise {
+	if updateResult.Success || mgr.ID == manager.ManagerMise {
 		result.Message = updateResult.Message
 	}
 	if !updateResult.Success {

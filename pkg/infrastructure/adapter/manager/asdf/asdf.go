@@ -221,11 +221,8 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 	// is reported without failing the plugin update that already succeeded.
 	updateRes, err := a.executor.Execute(ctx, "asdf", "update")
 	if updateErr := cmdutil.CheckResult(updateRes, err, "asdf update"); updateErr != nil {
-		fields := []output.Field{{Key: "reason", Value: updateErr.Error()}}
-		if updateRes != nil {
-			fields = append(fields, output.Field{Key: "stderr", Value: strings.TrimSpace(updateRes.Stderr)})
-		}
-		a.logger.Warn(ctx, "asdf plugins updated, but asdf itself was not updated", fields...)
+		a.logger.Warn(ctx, "asdf plugins updated, but asdf itself was not updated",
+			output.Field{Key: "reason", Value: updateErr.Error()})
 		result.Message = fmt.Sprintf("asdf plugins updated; asdf itself was not updated: %v", updateErr)
 		return result, nil
 	}

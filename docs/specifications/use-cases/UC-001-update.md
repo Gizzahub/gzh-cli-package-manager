@@ -56,8 +56,8 @@ gz-pm update --all --output json        # Machine-readable JSON output
    - python@3.11: 3.11.7 -> 3.11.8
 
 📦 asdf
-✅ asdf update: Updated to latest version
 ✅ asdf plugin update --all: 8 plugins updated
+⚠️ asdf update: not supported on asdf 0.16+ or package-manager installs; plugin update kept
 ✅ Available updates:
    - golang: 1.21.5 -> 1.21.6 (use: asdf install golang 1.21.6)
    - nodejs: 20.11.0 -> 20.11.1 (use: asdf install nodejs 20.11.1)
@@ -137,7 +137,7 @@ Expected updates:
 📦 asdf
 Would execute:
    - asdf plugin update --all
-   - asdf update
+   - asdf update (warning only on asdf 0.16+ or package-manager installs; plugin update kept)
 Expected updates:
    - 8 plugins would be updated
 

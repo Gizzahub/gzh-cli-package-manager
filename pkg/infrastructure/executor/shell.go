@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"strings"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 )
@@ -12,6 +13,8 @@ import (
 const (
 	commandFieldKey  = "command"
 	exitCodeFieldKey = "exit_code"
+
+	stderrTailLines = 10
 )
 
 // ShellExecutor executes commands using the system shell.
@@ -66,7 +69,7 @@ func (e *ShellExecutor) Execute(ctx context.Context, command string, args ...str
 			output.Field{Key: exitCodeFieldKey, Value: result.ExitCode},
 			output.Field{Key: "stderr", Value: result.Stderr},
 		)
-		return result, fmt.Errorf("command execution failed: %w", err)
+		return result, fmt.Errorf("command execution failed: %w%s", err, stderrSuffix(result.Stderr))
 	}
 
 	e.logger.Debug(
@@ -118,7 +121,7 @@ func (e *ShellExecutor) ExecuteWithInput(ctx context.Context, input string, comm
 			output.Field{Key: commandFieldKey, Value: command},
 			output.Field{Key: exitCodeFieldKey, Value: result.ExitCode},
 		)
-		return result, fmt.Errorf("command execution with input failed: %w", err)
+		return result, fmt.Errorf("command execution with input failed: %w%s", err, stderrSuffix(result.Stderr))
 	}
 
 	e.logger.Debug(
@@ -127,4 +130,14 @@ func (e *ShellExecutor) ExecuteWithInput(ctx context.Context, input string, comm
 	)
 
 	return result, nil
+}
+
+// stderrSuffix formats the last lines of stderr as an error message suffix.
+func stderrSuffix(stderr string) string {
+	trimmed := strings.TrimSpace(stderr)
+	if trimmed == "" {
+		return ""
+	}
+	lines := strings.Split(trimmed, "\n")
+	return ": " + strings.Join(lines[max(0, len(lines)-stderrTailLines):], "\n")
 }

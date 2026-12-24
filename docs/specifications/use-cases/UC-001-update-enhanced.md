@@ -85,7 +85,7 @@ provider-kind: version-manager
    ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░ 65%  Updating golang plugin...
 
 ✅ asdf plugin update --all: 8 plugins updated (18.4s)
-✅ asdf update: Updated to v0.14.0 (2.1s)
+⚠️ asdf update: not supported on asdf 0.16+ or package-manager installs; plugin update kept
 
 🔍 Checking for language version updates...
 ✅ nodejs: 20.11.0 → 20.11.1 installed (35.2s, 28.3MB)
@@ -317,7 +317,7 @@ Estimated time: 45-90 seconds
 ═══════════ 📋 [2/3] asdf — Analysis ═══════════
 Would execute:
    1. asdf plugin update --all
-   2. asdf update
+   2. asdf update (warning only on asdf 0.16+ or package-manager installs; plugin update kept)
 
 Expected updates:
    ✓ 8 plugins would be updated

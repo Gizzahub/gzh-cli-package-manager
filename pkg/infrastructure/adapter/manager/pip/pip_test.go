@@ -3,7 +3,9 @@ package pip
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
@@ -33,7 +35,20 @@ type pipUpdateExpectation struct {
 	updated []string
 }
 
+type warnRecorder struct {
+	testutil.MockLogger
+	warnings []string
+}
+
+func (r *warnRecorder) Warn(_ context.Context, msg string, fields ...output.Field) {
+	for _, field := range fields {
+		msg += fmt.Sprintf(" %s=%v", field.Key, field.Value)
+	}
+	r.warnings = append(r.warnings, msg)
+}
+
 type pipListExpectation struct {
+	warning   string
 	errorIs   error
 	packages  []manager.Package
 	wantError bool
@@ -374,41 +389,50 @@ func TestAdapter_ListPackages(t *testing.T) {
 			want: pipListExpectation{wantError: true},
 		},
 		{
-			name: "outdated executor error is ignored",
+			name: "outdated executor error is warned",
 			calls: []pipCommandCall{
 				{command: whichCommand, args: []string{pip3Command}, result: testutil.SuccessResult(testPip3BinaryPath)},
 				{command: pip3Command, args: []string{listArg, formatFlag}, result: testutil.SuccessResult(requestsOnlyOutput)},
 				{command: pip3Command, args: []string{listArg, outdatedFlag, formatFlag}, err: outdatedListErr},
 			},
-			want: pipListExpectation{packages: []manager.Package{requestsOnlyPackage}},
+			want: pipListExpectation{packages: []manager.Package{requestsOnlyPackage}, warning: outdatedListErr.Error()},
 		},
 		{
-			name: "outdated nonzero is ignored",
+			name: "outdated nonzero is warned",
 			calls: []pipCommandCall{
 				{command: whichCommand, args: []string{pip3Command}, result: testutil.SuccessResult(testPip3BinaryPath)},
 				{command: pip3Command, args: []string{listArg, formatFlag}, result: testutil.SuccessResult(requestsOnlyOutput)},
-				{command: pip3Command, args: []string{listArg, outdatedFlag, formatFlag}, result: &output.ExecutionResult{ExitCode: 1}},
+				{command: pip3Command, args: []string{listArg, outdatedFlag, formatFlag}, result: &output.ExecutionResult{ExitCode: 1, Stderr: "network down"}, err: errors.New("command execution failed: exit status 1: network down")},
 			},
-			want: pipListExpectation{packages: []manager.Package{requestsOnlyPackage}},
+			want: pipListExpectation{packages: []manager.Package{requestsOnlyPackage}, warning: "exit status 1: network down"},
 		},
 		{
-			name: "outdated invalid JSON is ignored",
+			name: "outdated invalid JSON is warned",
 			calls: []pipCommandCall{
 				{command: whichCommand, args: []string{pip3Command}, result: testutil.SuccessResult(testPip3BinaryPath)},
 				{command: pip3Command, args: []string{listArg, formatFlag}, result: testutil.SuccessResult(requestsOnlyOutput)},
 				{command: pip3Command, args: []string{listArg, outdatedFlag, formatFlag}, result: testutil.SuccessResult("not valid json")},
 			},
-			want: pipListExpectation{packages: []manager.Package{requestsOnlyPackage}},
+			want: pipListExpectation{packages: []manager.Package{requestsOnlyPackage}, warning: "failed to parse output"},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			executor, verify := newPipCommandExecutor(t, tt.calls)
-			adapter := NewAdapter(testutil.NewMockExecutor(executor), testutil.NewMockLogger())
+			logger := &warnRecorder{}
+			adapter := NewAdapter(testutil.NewMockExecutor(executor), logger)
 			packages, err := adapter.ListPackages(context.Background())
 			verify()
 			assertPipListResult(t, packages, err, tt.want)
+			switch {
+			case tt.want.warning == "":
+				if len(logger.warnings) != 0 {
+					t.Errorf("warnings = %q, want none", logger.warnings)
+				}
+			case len(logger.warnings) != 1 || !strings.Contains(logger.warnings[0], tt.want.warning):
+				t.Errorf("warnings = %q, want one containing %q", logger.warnings, tt.want.warning)
+			}
 		})
 	}
 }

@@ -3,6 +3,8 @@ package executor
 
 import (
 	"context"
+	"errors"
+	"os/exec"
 	"runtime"
 	"testing"
 
@@ -160,6 +162,50 @@ func TestShellExecutor_ContextCancellation(t *testing.T) {
 	_, err := executor.Execute(ctx, "sleep", "10")
 	if err == nil {
 		t.Error("Execute() with cancelled context should return error")
+	}
+}
+
+func TestShellExecutor_ErrorIncludesStderr(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires sh")
+	}
+
+	tests := []struct {
+		name   string
+		script string
+		suffix string
+	}{
+		{name: "stderr", script: "echo reason >&2; exit 3", suffix: "exit status 3: reason"},
+		{name: "no stderr", script: "exit 3", suffix: "exit status 3"},
+		{
+			name:   "last ten lines",
+			script: "for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo line$i >&2; done; exit 3",
+			suffix: "exit status 3: line3\nline4\nline5\nline6\nline7\nline8\nline9\nline10\nline11\nline12",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			executor := NewShellExecutor(&mockLogger{})
+			check := func(prefix string, result *output.ExecutionResult, err error) {
+				t.Helper()
+				var exitErr *exec.ExitError
+				if !errors.As(err, &exitErr) {
+					t.Fatalf("error = %v, want *exec.ExitError", err)
+				}
+				if want := prefix + tt.suffix; err.Error() != want {
+					t.Errorf("error = %q, want %q", err.Error(), want)
+				}
+				if result == nil || result.ExitCode != 3 {
+					t.Errorf("result = %#v, want exit code 3", result)
+				}
+			}
+
+			result, err := executor.Execute(context.Background(), "sh", "-c", tt.script)
+			check("command execution failed: ", result, err)
+			result, err = executor.ExecuteWithInput(context.Background(), "", "sh", "-c", tt.script)
+			check("command execution with input failed: ", result, err)
+		})
 	}
 }
 
