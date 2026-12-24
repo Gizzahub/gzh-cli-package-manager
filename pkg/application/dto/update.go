@@ -15,6 +15,13 @@ type UpdateRequest struct {
 	// If empty and All is false, no managers are updated.
 	ManagerIDs []manager.ManagerID
 
+	// Group names the configured group being updated. ManagerIDs and Policies
+	// then hold its managers and packages.
+	Group string
+
+	// Disabled lists managers that All must leave out.
+	Disabled []manager.ManagerID
+
 	// DryRun indicates preview mode without executing updates.
 	DryRun bool
 

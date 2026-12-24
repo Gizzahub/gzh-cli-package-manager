@@ -206,78 +206,140 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 		return result, nil
 	}
 
-	if err := a.upgrade(ctx, opts.Packages, result); err != nil {
-		result.Success = false
-		result.Message = err.Error()
-		return result, err
-	}
-
-	result.Message = fmt.Sprintf("Homebrew and %d packages updated successfully", len(result.UpdatedPackages))
-	a.logger.Info(ctx, "Homebrew update completed",
-		output.Field{Key: "updated_packages", Value: len(result.UpdatedPackages)})
-
-	return result, nil
+	return a.upgrade(ctx, opts.Packages, result)
 }
 
-func (a *Adapter) upgrade(ctx context.Context, packages []string, result *adapterm.UpdateResult) error {
-	if len(packages) == 0 {
-		upgradeResult, err := a.executor.Execute(ctx, "brew", "upgrade")
-		if resultErr := cmdutil.CheckResult(upgradeResult, err, "brew upgrade"); resultErr != nil {
-			return resultErr
-		}
-		appendUpgraded(result, upgradeResult.Stdout)
-		return nil
-	}
-	for _, pkg := range packages {
-		upgradeResult, err := a.executor.Execute(ctx, "brew", "upgrade", pkg)
-		if resultErr := cmdutil.CheckResult(upgradeResult, err, "brew upgrade "+pkg); resultErr != nil {
-			result.FailedPackages = append(result.FailedPackages, pkg)
-			return resultErr
-		}
-		appendUpgraded(result, upgradeResult.Stdout)
-	}
-	return nil
-}
-
-func (a *Adapter) preview(ctx context.Context, packages []string, result *adapterm.UpdateResult) (*adapterm.UpdateResult, error) {
-	args := []string{"outdated", "--formula", "--json=v2"}
-	r, execErr := a.executor.Execute(ctx, "brew", args...)
-	if err := cmdutil.CheckResult(r, execErr, "list outdated brew formulae"); err != nil {
+// upgrade compares installed versions before and after instead of reading the
+// upgrade output, whose wording differs between formulae, casks and releases.
+func (a *Adapter) upgrade(ctx context.Context, packages []string, result *adapterm.UpdateResult) (*adapterm.UpdateResult, error) {
+	before, err := a.installedVersions(ctx)
+	if err != nil {
 		result.Success, result.Message = false, err.Error()
 		return result, err
 	}
-	var payload struct {
-		Formulae []struct {
-			Name    string `json:"name"`
-			Current string `json:"current_version"`
-		} `json:"formulae"`
-	}
-	if err := json.Unmarshal([]byte(r.Stdout), &payload); err != nil {
-		return result, fmt.Errorf("parse outdated brew formulae: %w", err)
-	}
-	selected := make(map[string]bool, len(packages))
-	for _, pkg := range packages {
-		selected[pkg] = true
-	}
-	available := make([]string, 0, len(payload.Formulae))
-	for _, formula := range payload.Formulae {
-		if len(selected) == 0 || selected[formula.Name] {
-			available = append(available, formula.Name)
+
+	commands := [][]string{{"upgrade"}}
+	var missing []string
+	if len(packages) > 0 {
+		var present []string
+		present, missing = before.split(packages)
+		if len(present) == 0 {
+			return noneInstalled(result, missing), nil
+		}
+		commands = nil
+		for _, pkg := range present {
+			commands = append(commands, []string{"upgrade", pkg})
 		}
 	}
-	if len(available) == 0 {
-		result.Message = "Dry-run: selected Homebrew formulae are up to date"
-	} else {
-		result.Message = "Dry-run: available Homebrew formula updates: " + strings.Join(available, ", ")
+
+	// One failed package must not hold back the others.
+	var failures []string
+	for _, args := range commands {
+		r, execErr := a.executor.Execute(ctx, "brew", args...)
+		if resultErr := cmdutil.CheckResult(r, execErr, "brew "+strings.Join(args, " ")); resultErr != nil {
+			result.FailedPackages = append(result.FailedPackages, args[1:]...)
+			failures = append(failures, resultErr.Error())
+		}
+		if ctx.Err() != nil {
+			break
+		}
 	}
+
+	after, err := a.installedVersions(ctx)
+	if err != nil {
+		result.Success = false
+		result.Message = strings.Join(append(failures, fmt.Sprintf("brew upgrade ran, but its changes are unknown: %v", err)), "\n")
+		return result, nil
+	}
+	result.UpdatedPackages = after.changedSince(before)
+	result.Message = upgradeMessage(result.UpdatedPackages, missing, failures)
+	result.Success = len(failures) == 0
+	a.logger.Info(ctx, "Homebrew update completed",
+		output.Field{Key: "updated_packages", Value: len(result.UpdatedPackages)})
 	return result, nil
 }
 
-func appendUpgraded(result *adapterm.UpdateResult, stdout string) {
-	for line := range strings.SplitSeq(stdout, "\n") {
-		parts := strings.Fields(strings.TrimSpace(line))
-		if len(parts) >= 2 && parts[0] == "Upgrading" {
-			result.UpdatedPackages = append(result.UpdatedPackages, parts[1])
+func upgradeMessage(updated, missing, failures []string) string {
+	message := fmt.Sprintf("Homebrew and %d packages updated successfully", len(updated))
+	if len(failures) > 0 {
+		message = strings.Join(failures, "\n")
+		if len(updated) > 0 {
+			message += "\nupdated: " + strings.Join(updated, ", ")
 		}
 	}
+	return message + missingSuffix(missing)
+}
+
+func noneInstalled(result *adapterm.UpdateResult, missing []string) *adapterm.UpdateResult {
+	result.Success = false
+	result.Message = "none of the selected Homebrew packages is installed: " + strings.Join(missing, ", ")
+	return result
+}
+
+func missingSuffix(missing []string) string {
+	if len(missing) == 0 {
+		return ""
+	}
+	return "\nnot installed, skipped: " + strings.Join(missing, ", ")
+}
+
+func (a *Adapter) preview(ctx context.Context, packages []string, result *adapterm.UpdateResult) (*adapterm.UpdateResult, error) {
+	args := []string{"outdated", "--json=v2"}
+	var installed *installedPackages
+	var missing []string
+	selected := map[packageKey]bool{}
+	if len(packages) > 0 {
+		var err error
+		if installed, err = a.installedVersions(ctx); err != nil {
+			result.Success, result.Message = false, err.Error()
+			return result, err
+		}
+		var present []string
+		present, missing = installed.split(packages)
+		if len(present) == 0 {
+			return noneInstalled(result, missing), nil
+		}
+		for _, pkg := range present {
+			key, _ := installed.find(pkg)
+			selected[key] = true
+		}
+		// Naming a self-updating cask upgrades it, so the preview must list it.
+		args = append(args, "--greedy")
+	}
+
+	r, execErr := a.executor.Execute(ctx, "brew", args...)
+	if err := cmdutil.CheckResult(r, execErr, "list outdated brew packages"); err != nil {
+		result.Success, result.Message = false, err.Error()
+		return result, err
+	}
+	type outdatedPackage struct {
+		Name      string   `json:"name"`
+		Installed []string `json:"installed_versions"`
+		Current   string   `json:"current_version"`
+	}
+	var payload struct {
+		Formulae []outdatedPackage `json:"formulae"`
+		Casks    []outdatedPackage `json:"casks"`
+	}
+	if err := json.Unmarshal([]byte(r.Stdout), &payload); err != nil {
+		return result, fmt.Errorf("parse outdated brew packages: %w", err)
+	}
+	var available []string
+	for _, listed := range []struct {
+		kind     string
+		packages []outdatedPackage
+	}{{kindFormula, payload.Formulae}, {kindCask, payload.Casks}} {
+		for _, pkg := range listed.packages {
+			if len(packages) == 0 || selected[installed.names[packageKey{listed.kind, pkg.Name}]] {
+				available = append(available, fmt.Sprintf("%s %s -> %s", pkg.Name, strings.Join(pkg.Installed, "/"), pkg.Current))
+			}
+		}
+	}
+	if len(available) == 0 {
+		result.Message = "Dry-run: Homebrew packages are up to date"
+	} else {
+		result.Message = "Dry-run: available Homebrew updates: " + strings.Join(available, ", ")
+	}
+	result.Message += missingSuffix(missing)
+	return result, nil
 }

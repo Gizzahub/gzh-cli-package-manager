@@ -2,6 +2,8 @@ package command
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -39,28 +41,66 @@ func buildUpdateRequest(cmd *cobra.Command) (*dto.UpdateRequest, error) {
 		},
 		Policies: make(map[manager.ManagerID]dto.UpdatePolicy, len(cfg.Managers)),
 	}
-	req.ManagerIDs, err = parseUpdateManagers(updateManagers)
+	group, err := selectUpdateManagers(req, cfg)
 	if err != nil {
 		return nil, err
-	}
-	if !req.All && len(req.ManagerIDs) == 0 {
-		return nil, fmt.Errorf("either --all or --managers is required")
 	}
 	if policy.Bump && (req.All || len(req.ManagerIDs) != 1 || req.ManagerIDs[0] != manager.ManagerMise) {
 		return nil, fmt.Errorf("--bump requires --managers mise; configure managers.mise.bump for --all")
 	}
 	for id := range cfg.Managers {
-		override := resolveUpdatePolicy(cmd, cfg.Resolve(id))
-		if id != manager.ManagerMise {
-			override.MiseDir, override.MiseLocal = "", false
-			override.MiseTools = nil
+		req.Policies[id] = resolveManagerPolicy(cmd, cfg, id)
+	}
+	for id, packages := range group {
+		override := resolveManagerPolicy(cmd, cfg, id)
+		if id == manager.ManagerMise {
+			override.MiseTools = packages
+		} else {
+			override.Packages = packages
 		}
 		req.Policies[id] = override
 	}
 	return req, nil
 }
 
+// selectUpdateManagers fills in which managers run and returns the selected group.
+func selectUpdateManagers(req *dto.UpdateRequest, cfg *config.UpdateConfig) (config.Group, error) {
+	if req.All {
+		req.Disabled = cfg.Disabled()
+	}
+	if updateGroup != "" {
+		group, err := cfg.Group(updateGroup)
+		if err != nil {
+			return nil, fmt.Errorf("select update group: %w", err)
+		}
+		req.Group = updateGroup
+		req.ManagerIDs = slices.Sorted(maps.Keys(group))
+		return group, nil
+	}
+	ids, err := parseUpdateManagers(updateManagers)
+	if err != nil {
+		return nil, err
+	}
+	req.ManagerIDs = ids
+	if !req.All && len(ids) == 0 {
+		return nil, fmt.Errorf("one of --all, --managers or --group is required")
+	}
+	return nil, nil
+}
+
+func resolveManagerPolicy(cmd *cobra.Command, cfg *config.UpdateConfig, id manager.ManagerID) dto.UpdatePolicy {
+	policy := resolveUpdatePolicy(cmd, cfg.Resolve(id))
+	if id != manager.ManagerMise {
+		policy.MiseDir, policy.MiseLocal = "", false
+		policy.MiseTools = nil
+	}
+	return policy
+}
+
 func validateUpdateFlags(cmd *cobra.Command) error {
+	if err := validateGroupFlag(cmd); err != nil {
+		return err
+	}
 	if cmd.Flags().Changed("mise-tools") && len(updateMiseTools) == 0 {
 		return fmt.Errorf("--mise-tools must select at least one declared tool")
 	}
@@ -77,6 +117,19 @@ func validateUpdateFlags(cmd *cobra.Command) error {
 		if updateMaxDuration < 0 {
 			return fmt.Errorf("--max-duration must not be negative")
 		}
+	}
+	return nil
+}
+
+func validateGroupFlag(cmd *cobra.Command) error {
+	if !cmd.Flags().Changed("group") {
+		return nil
+	}
+	if updateGroup == "" {
+		return fmt.Errorf("--group must name a group")
+	}
+	if updateAll || updateManagers != "" || updateBounded || cmd.Flags().Changed("mise-tools") {
+		return fmt.Errorf("--group cannot be combined with --all, --managers, --mise-tools or --bounded")
 	}
 	return nil
 }

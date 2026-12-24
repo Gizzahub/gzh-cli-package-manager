@@ -100,7 +100,7 @@ func (r *adapterRegistryRepository) FindAll(context.Context) ([]*manager.Manager
 	return nil, errors.New("not implemented")
 }
 
-func (r *adapterRegistryRepository) FindInstalled(context.Context) ([]*manager.Manager, error) {
+func (r *adapterRegistryRepository) FindInstalled(context.Context, ...manager.ManagerID) ([]*manager.Manager, error) {
 	return nil, errors.New("not implemented")
 }
 

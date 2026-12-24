@@ -8,16 +8,21 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
 )
 
 // Policy uses pointers to distinguish omitted values from explicit false.
 type Policy struct {
+	// Enabled false leaves the manager out of --all. Naming it explicitly still runs it.
+	Enabled   *bool              `yaml:"enabled"`
 	Strategy  dto.UpdateStrategy `yaml:"strategy"`
 	Bump      *bool              `yaml:"bump"`
 	Directory *string            `yaml:"directory"`
@@ -26,11 +31,15 @@ type Policy struct {
 	Packages  []string           `yaml:"packages"`
 }
 
-// UpdateConfig stores defaults and per-manager update policies.
+// Group selects packages per manager, to be updated together by name.
+type Group map[manager.ManagerID][]string
+
+// UpdateConfig stores defaults, per-manager update policies and named groups.
 type UpdateConfig struct {
 	Version  int                          `yaml:"version"`
 	Defaults Policy                       `yaml:"defaults"`
 	Managers map[manager.ManagerID]Policy `yaml:"managers"`
+	Groups   map[string]Group             `yaml:"groups"`
 }
 
 // DefaultPath follows XDG_CONFIG_HOME, including on macOS.
@@ -97,7 +106,70 @@ func (cfg *UpdateConfig) validate() error {
 			return err
 		}
 	}
+	for _, name := range cfg.groupNames() {
+		if err := validateGroup(cfg.Groups[name]); err != nil {
+			return fmt.Errorf("update config group %q: %w", name, err)
+		}
+	}
 	return nil
+}
+
+func validateGroup(group Group) error {
+	if len(group) == 0 {
+		return fmt.Errorf("must select at least one manager")
+	}
+	for id, packages := range group {
+		if id != manager.ManagerHomebrew && id != manager.ManagerMise {
+			return fmt.Errorf("%s: groups support only brew and mise", id)
+		}
+		if len(packages) == 0 {
+			return fmt.Errorf("%s: must select at least one package", id)
+		}
+		if err := output.ValidateToolSelection(packages); err != nil {
+			return fmt.Errorf("%s: %w", id, err)
+		}
+		for _, name := range packages {
+			if strings.HasPrefix(name, "-") {
+				return fmt.Errorf("%s: %q is an option, not a package name", id, name)
+			}
+		}
+	}
+	return nil
+}
+
+func (cfg *UpdateConfig) groupNames() []string {
+	names := make([]string, 0, len(cfg.Groups))
+	for name := range cfg.Groups {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// Group returns a named group, or an error that lists the defined names.
+func (cfg *UpdateConfig) Group(name string) (Group, error) {
+	if group, ok := cfg.Groups[name]; ok {
+		return group, nil
+	}
+	if len(cfg.Groups) == 0 {
+		return nil, fmt.Errorf("group %q is not defined: the update config has no groups", name)
+	}
+	return nil, fmt.Errorf("group %q is not defined (defined: %s)", name, strings.Join(cfg.groupNames(), ", "))
+}
+
+// Disabled lists the managers that --all must leave out.
+func (cfg *UpdateConfig) Disabled() []manager.ManagerID {
+	var disabled []manager.ManagerID
+	for _, id := range knownManagers {
+		enabled := cfg.Defaults.Enabled
+		if policy := cfg.Managers[id]; policy.Enabled != nil {
+			enabled = policy.Enabled
+		}
+		if enabled != nil && !*enabled {
+			disabled = append(disabled, id)
+		}
+	}
+	return disabled
 }
 
 //nolint:gocritic // Decoder-owned values are intentionally not mutated while validating.
@@ -108,7 +180,7 @@ func validateManagerPolicy(id manager.ManagerID, policy Policy) error {
 	if policy.Packages != nil && len(policy.Packages) == 0 {
 		return fmt.Errorf("%s: packages selection must not be empty; omit packages to select all", id)
 	}
-	if !knownManager(id) {
+	if !slices.Contains(knownManagers, id) {
 		return fmt.Errorf("unknown manager %q in update config", id)
 	}
 	if err := dto.ValidateUpdateStrategy(policy.Strategy); err != nil {
@@ -123,15 +195,10 @@ func validateManagerPolicy(id manager.ManagerID, policy Policy) error {
 	return nil
 }
 
-func knownManager(id manager.ManagerID) bool {
-	switch id {
-	case manager.ManagerHomebrew, manager.ManagerASDF, manager.ManagerMise, manager.ManagerNPM,
-		manager.ManagerPip, manager.ManagerCargo, manager.ManagerApt, manager.ManagerPacman,
-		manager.ManagerWinget, manager.ManagerScoop, manager.ManagerChocolatey:
-		return true
-	default:
-		return false
-	}
+var knownManagers = []manager.ManagerID{
+	manager.ManagerHomebrew, manager.ManagerASDF, manager.ManagerMise, manager.ManagerNPM,
+	manager.ManagerPip, manager.ManagerCargo, manager.ManagerApt, manager.ManagerPacman,
+	manager.ManagerWinget, manager.ManagerScoop, manager.ManagerChocolatey,
 }
 
 // Resolve applies defaults followed by the requested manager's overrides.

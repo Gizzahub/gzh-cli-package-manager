@@ -6,6 +6,7 @@ package memory
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/output"
@@ -42,11 +43,20 @@ func NewDetectingManagerRepository(executor output.CommandExecutor, logger outpu
 
 // FindAll returns all managers with detection performed.
 func (r *DetectingManagerRepository) FindAll(ctx context.Context) ([]*manager.Manager, error) {
+	return r.detectAll(ctx, nil)
+}
+
+// detectAll detects every manager that is not excluded.
+func (r *DetectingManagerRepository) detectAll(ctx context.Context, exclude []manager.ManagerID) ([]*manager.Manager, error) {
 	// Get base managers
 	managers, err := r.ManagerRepository.FindAll(ctx)
 	if err != nil {
 		return nil, err
 	}
+
+	managers = slices.DeleteFunc(managers, func(mgr *manager.Manager) bool {
+		return slices.Contains(exclude, mgr.ID)
+	})
 
 	// Detect and update each manager
 	for _, mgr := range managers {
@@ -62,8 +72,8 @@ func (r *DetectingManagerRepository) FindAll(ctx context.Context) ([]*manager.Ma
 }
 
 // FindInstalled returns only installed managers with detection performed.
-func (r *DetectingManagerRepository) FindInstalled(ctx context.Context) ([]*manager.Manager, error) {
-	all, err := r.FindAll(ctx)
+func (r *DetectingManagerRepository) FindInstalled(ctx context.Context, exclude ...manager.ManagerID) ([]*manager.Manager, error) {
+	all, err := r.detectAll(ctx, exclude)
 	if err != nil {
 		return nil, err
 	}

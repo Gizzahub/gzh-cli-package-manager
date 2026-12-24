@@ -158,8 +158,13 @@ func shouldSkipPip(id manager.ManagerID, env *output.Environment, allowConda boo
 
 func (uc *UseCase) selectManagers(ctx context.Context, req *dto.UpdateRequest) ([]*manager.Manager, error) {
 	switch {
+	case req.Group != "":
+		return uc.selectGroup(ctx, req)
 	case req.All:
-		managers, err := uc.managerRepo.FindInstalled(ctx)
+		if len(req.Disabled) > 0 {
+			uc.logger.Info(ctx, "Leaving out managers disabled in the preferences file", output.Field{Key: "managers", Value: req.Disabled})
+		}
+		managers, err := uc.managerRepo.FindInstalled(ctx, req.Disabled...)
 		if err != nil {
 			uc.logger.Error(ctx, "Failed to find installed managers", err)
 			return nil, fmt.Errorf("failed to find installed managers: %w", err)
@@ -183,6 +188,31 @@ func (uc *UseCase) selectManagers(ctx context.Context, req *dto.UpdateRequest) (
 	default:
 		return nil, fmt.Errorf("either --all flag or --managers must be specified")
 	}
+}
+
+// selectGroup only checks that each manager exists. The repository lookup would
+// also list every package and run health checks, which a group does not need.
+func (uc *UseCase) selectGroup(ctx context.Context, req *dto.UpdateRequest) ([]*manager.Manager, error) {
+	managers := make([]*manager.Manager, 0, len(req.ManagerIDs))
+	for _, id := range req.ManagerIDs {
+		adapter, ok := uc.adapters[id]
+		if !ok {
+			return nil, fmt.Errorf("group %s: no adapter found for manager: %s", req.Group, id)
+		}
+		installed, err := adapter.Detect(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("group %s: detect %s: %w", req.Group, id, err)
+		}
+		if !installed {
+			uc.logger.Warn(ctx, "Manager not installed, skipping", output.Field{Key: managerIDFieldKey, Value: id})
+			continue
+		}
+		managers = append(managers, &manager.Manager{ID: id, Name: string(id), Installed: true})
+	}
+	if len(managers) == 0 {
+		return nil, fmt.Errorf("group %s: none of its managers is installed", req.Group)
+	}
+	return managers, nil
 }
 
 // updateManager updates a single manager.

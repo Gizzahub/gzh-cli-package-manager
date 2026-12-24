@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"runtime"
+	"slices"
 	"sync"
 	"time"
 
@@ -40,7 +41,7 @@ func (r *ManagerRepository) FindAll(_ context.Context) ([]*manager.Manager, erro
 }
 
 // FindInstalled returns only the installed package managers.
-func (r *ManagerRepository) FindInstalled(ctx context.Context) ([]*manager.Manager, error) {
+func (r *ManagerRepository) FindInstalled(ctx context.Context, exclude ...manager.ManagerID) ([]*manager.Manager, error) {
 	all, err := r.FindAll(ctx)
 	if err != nil {
 		return nil, err
@@ -48,7 +49,7 @@ func (r *ManagerRepository) FindInstalled(ctx context.Context) ([]*manager.Manag
 
 	result := make([]*manager.Manager, 0)
 	for _, mgr := range all {
-		if mgr.Installed {
+		if mgr.Installed && !slices.Contains(exclude, mgr.ID) {
 			result = append(result, mgr)
 		}
 	}

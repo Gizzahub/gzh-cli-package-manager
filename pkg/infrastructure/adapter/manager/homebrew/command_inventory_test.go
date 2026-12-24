@@ -156,7 +156,7 @@ const batchedFormulaeListOutput = "/opt/homebrew/Cellar/claude-code/2.1.287/bin/
 	"/opt/homebrew/Cellar/jq/1.8.2/lib/libjq.a"
 
 // brewInfoArgs is the exact read-only query A argv the inventory must run.
-var brewInfoArgs = []string{"info", "--json=v2", "--installed"}
+var brewInfoArgs = []string{"info", testBrewJSONFlag, "--installed"}
 
 // errTestListFailed is the executor failure query B must propagate.
 var errTestListFailed = errors.New("brew list: exited with status 1")

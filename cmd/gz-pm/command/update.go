@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -17,6 +18,7 @@ var (
 	updateAll             bool
 	updateDryRun          bool
 	updateManagers        string
+	updateGroup           string
 	updateStrategy        string
 	updateOutput          string
 	updatePipAllowConda   bool
@@ -55,6 +57,9 @@ Examples:
 
   # Update specific managers only
   gz-pm update --managers brew,asdf,npm
+
+  # Update only the packages of a group from the preferences file
+  gz-pm update --group ai
 
   # Use specific update strategy
   gz-pm update --all --strategy stable`,
@@ -128,7 +133,7 @@ func displayUpdateText(resp *dto.UpdateResponse) {
 		case result.Success:
 			displaySuccessfulUpdate(result)
 		default:
-			fmt.Printf("   Error: %s\n", result.Error)
+			fmt.Printf("   Error: %s\n", indentLines(result.Error))
 		}
 		fmt.Println()
 	}
@@ -139,7 +144,7 @@ func displayUpdateText(resp *dto.UpdateResponse) {
 func displaySuccessfulUpdate(result *dto.ManagerUpdateResult) {
 	fmt.Printf("   Duration: %.1fs\n", result.Duration)
 	if result.Message != "" {
-		fmt.Printf("   %s\n", result.Message)
+		fmt.Printf("   %s\n", indentLines(result.Message))
 	}
 	if len(result.UpdatedPackages) > 0 {
 		fmt.Printf("   Updated: %d packages\n", len(result.UpdatedPackages))
@@ -152,6 +157,11 @@ func displaySuccessfulUpdate(result *dto.ManagerUpdateResult) {
 	if result.SpaceFreed > 0 {
 		fmt.Printf("   Space freed: %.1f MB\n", float64(result.SpaceFreed)/(1024*1024))
 	}
+}
+
+// indentLines keeps continuation lines aligned with the manager they belong to.
+func indentLines(text string) string {
+	return strings.ReplaceAll(text, "\n", "\n   ")
 }
 
 // displayUpdateSummary prints the aggregate update results.
@@ -208,9 +218,10 @@ func init() {
 	rootCmd.AddCommand(updateCmd)
 
 	// Flags
-	updateCmd.Flags().BoolVarP(&updateAll, "all", "a", false, "Update all package managers")
+	updateCmd.Flags().BoolVarP(&updateAll, "all", "a", false, "Update all package managers except those disabled in the preferences file")
 	updateCmd.Flags().BoolVar(&updateDryRun, "dry-run", false, "Preview changes without executing")
 	updateCmd.Flags().StringVarP(&updateManagers, "managers", "m", "", "Comma-separated list of managers to update")
+	updateCmd.Flags().StringVarP(&updateGroup, "group", "g", "", "Update only the packages of this group from the preferences file")
 	updateCmd.Flags().StringVar(&updateStrategy, "strategy", "stable", "Update strategy (latest|stable|minor|micro|fixed); minor/micro require mise")
 	updateCmd.Flags().BoolVar(&updateBump, "bump", false, "Allow mise to rewrite version requests (requires --managers mise)")
 	updateCmd.Flags().StringVar(&updateMiseDir, "mise-dir", "", "Load mise configuration from this directory (default: current directory)")

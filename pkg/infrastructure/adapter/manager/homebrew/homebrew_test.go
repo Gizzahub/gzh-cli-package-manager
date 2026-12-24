@@ -3,6 +3,7 @@ package homebrew
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -22,6 +23,10 @@ const (
 	testNonZeroExitCodeCaseName       = "non-zero exit code"
 	testCommandExecutionErrorCaseName = "command execution error"
 	testBrewStableStrategy            = "stable"
+	testBrewJSONFlag                  = "--json=v2"
+	testTapCask                       = "example/tap/codex"
+	testAbsentPackage                 = "absent"
+	testTapTool                       = "tool"
 )
 
 type homebrewUpdateCall struct {
@@ -60,6 +65,13 @@ func newHomebrewUpdateExecutor(t *testing.T, calls []homebrewUpdateCall) (execut
 		}
 	}
 	return executor, verify
+}
+
+// installedCall reports one tap formula and one cask at the given versions.
+func installedCall(formula, cask string) homebrewUpdateCall {
+	return homebrewUpdateCall{args: brewInfoArgs, result: testutil.SuccessResult(fmt.Sprintf(
+		`{"formulae":[{"name":testTapTool,"full_name":"example/tap/tool","installed":[{"version":%q}]}],`+
+			`"casks":[{"token":"codex","full_token":testTapCask,"installed":%q}]}`, formula, cask))}
 }
 
 func assertHomebrewUpdateResult(t *testing.T, result *adapterm.UpdateResult, err error, want homebrewUpdateExpectation) {
@@ -636,11 +648,11 @@ func TestAdapter_Update(t *testing.T) {
 		{
 			name:  "dry run mode",
 			opts:  adapterm.UpdateOptions{DryRun: true},
-			calls: []homebrewUpdateCall{{args: []string{"outdated", "--formula", "--json=v2"}, result: testutil.SuccessResult(`{"formulae":[{"name":"jq","current_version":"1.7"}]}`)}},
+			calls: []homebrewUpdateCall{{args: []string{"outdated", testBrewJSONFlag}, result: testutil.SuccessResult(`{"formulae":[{"name":"jq","installed_versions":["1.6"],"current_version":"1.7"}],"casks":[{"name":"codex","installed_versions":["1"],"current_version":"2"}]}`)}},
 			want: homebrewUpdateExpectation{
 				success: true,
 				updated: []string{},
-				message: "Dry-run: available Homebrew formula updates: jq",
+				message: "Dry-run: available Homebrew updates: jq 1.6 -> 1.7, codex 1 -> 2",
 			},
 		},
 		{
@@ -648,12 +660,14 @@ func TestAdapter_Update(t *testing.T) {
 			opts: adapterm.UpdateOptions{Strategy: adapterm.StrategyStable},
 			calls: []homebrewUpdateCall{
 				{args: []string{testBrewUpdateCommand}, result: testutil.SuccessResult("Updated Homebrew\n")},
-				{args: []string{testBrewUpgradeCommand}, result: testutil.SuccessResult("Upgrading git\n==> Upgrading 1 outdated package:\ngit 2.42.0 -> 2.43.0\n")},
+				installedCall("1", "1"),
+				{args: []string{testBrewUpgradeCommand}, result: testutil.SuccessResult("")},
+				installedCall("2", "2"),
 			},
 			want: homebrewUpdateExpectation{
 				success: true,
-				updated: []string{"git"},
-				message: "Homebrew and 1 packages updated successfully",
+				updated: []string{testTapCask, "example/tap/tool"},
+				message: "Homebrew and 2 packages updated successfully",
 			},
 		},
 		{
@@ -699,13 +713,14 @@ func TestAdapter_Update(t *testing.T) {
 			opts: adapterm.UpdateOptions{Strategy: adapterm.StrategyStable},
 			calls: []homebrewUpdateCall{
 				{args: []string{testBrewUpdateCommand}, result: testutil.SuccessResult("")},
+				installedCall("1", "1"),
 				{args: []string{testBrewUpgradeCommand}, err: upgradeErr},
+				installedCall("1", "1"),
 			},
 			want: homebrewUpdateExpectation{
 				success: false,
 				updated: []string{},
 				message: "brew upgrade: upgrade error",
-				wantErr: true,
 			},
 		},
 		{
@@ -713,13 +728,81 @@ func TestAdapter_Update(t *testing.T) {
 			opts: adapterm.UpdateOptions{Strategy: adapterm.StrategyStable},
 			calls: []homebrewUpdateCall{
 				{args: []string{testBrewUpdateCommand}, result: testutil.SuccessResult("")},
+				installedCall("1", "1"),
 				{args: []string{testBrewUpgradeCommand}, result: testutil.FailureResult(1, "some packages failed")},
+				installedCall("1", "2"),
 			},
 			want: homebrewUpdateExpectation{
 				success: false,
+				updated: []string{testTapCask},
+				message: "brew upgrade failed: some packages failed\nupdated: example/tap/codex",
+			},
+		},
+		{
+			name: "selected package failure does not stop the others",
+			opts: adapterm.UpdateOptions{Packages: []string{testTapTool, testAbsentPackage, "codex"}},
+			calls: []homebrewUpdateCall{
+				{args: []string{testBrewUpdateCommand}, result: testutil.SuccessResult("")},
+				installedCall("1", "1"),
+				{args: []string{testBrewUpgradeCommand, testTapTool}, result: testutil.FailureResult(1, "no bottle")},
+				{args: []string{testBrewUpgradeCommand, "codex"}, result: testutil.SuccessResult("")},
+				installedCall("1", "2"),
+			},
+			want: homebrewUpdateExpectation{
+				updated: []string{testTapCask},
+				message: "brew upgrade tool failed: no bottle\nupdated: example/tap/codex\nnot installed, skipped: absent",
+			},
+		},
+		{
+			name: "no selected package is installed",
+			opts: adapterm.UpdateOptions{Packages: []string{testAbsentPackage}},
+			calls: []homebrewUpdateCall{
+				{args: []string{testBrewUpdateCommand}, result: testutil.SuccessResult("")},
+				installedCall("1", "1"),
+			},
+			want: homebrewUpdateExpectation{
 				updated: []string{},
-				message: "brew upgrade failed: some packages failed",
+				message: "none of the selected Homebrew packages is installed: absent",
+			},
+		},
+		{
+			name: "installed versions unavailable before upgrade",
+			opts: adapterm.UpdateOptions{},
+			calls: []homebrewUpdateCall{
+				{args: []string{testBrewUpdateCommand}, result: testutil.SuccessResult("")},
+				{args: brewInfoArgs, result: testutil.FailureResult(1, "broken")},
+			},
+			want: homebrewUpdateExpectation{
+				updated: []string{},
+				message: "list installed brew packages failed: broken",
 				wantErr: true,
+			},
+		},
+		{
+			name: "installed versions unavailable after upgrade",
+			opts: adapterm.UpdateOptions{},
+			calls: []homebrewUpdateCall{
+				{args: []string{testBrewUpdateCommand}, result: testutil.SuccessResult("")},
+				installedCall("1", "1"),
+				{args: []string{testBrewUpgradeCommand}, result: testutil.SuccessResult("")},
+				{args: brewInfoArgs, result: testutil.FailureResult(1, "broken")},
+			},
+			want: homebrewUpdateExpectation{
+				updated: []string{},
+				message: "brew upgrade ran, but its changes are unknown: list installed brew packages failed: broken",
+			},
+		},
+		{
+			name: "dry run lists only selected packages by any of their names",
+			opts: adapterm.UpdateOptions{DryRun: true, Packages: []string{testTapTool, testTapCask, testAbsentPackage}},
+			calls: []homebrewUpdateCall{
+				installedCall("1", "1"),
+				{args: []string{"outdated", testBrewJSONFlag, "--greedy"}, result: testutil.SuccessResult(`{"formulae":[{"name":"example/tap/tool","installed_versions":["1"],"current_version":"2"},{"name":"jq","installed_versions":["1"],"current_version":"2"}],"casks":[{"name":"codex","installed_versions":["1"],"current_version":"2"}]}`)},
+			},
+			want: homebrewUpdateExpectation{
+				success: true,
+				updated: []string{},
+				message: "Dry-run: available Homebrew updates: example/tap/tool 1 -> 2, codex 1 -> 2\nnot installed, skipped: absent",
 			},
 		},
 	}

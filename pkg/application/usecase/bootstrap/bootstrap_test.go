@@ -44,7 +44,7 @@ func (m *mockManagerRepository) FindAll(ctx context.Context) ([]*manager.Manager
 	return m.managers, nil
 }
 
-func (m *mockManagerRepository) FindInstalled(ctx context.Context) ([]*manager.Manager, error) {
+func (m *mockManagerRepository) FindInstalled(ctx context.Context, _ ...manager.ManagerID) ([]*manager.Manager, error) {
 	if m.findErr != nil {
 		return nil, m.findErr
 	}
