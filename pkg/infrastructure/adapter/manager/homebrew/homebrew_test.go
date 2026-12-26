@@ -70,8 +70,8 @@ func newHomebrewUpdateExecutor(t *testing.T, calls []homebrewUpdateCall) (execut
 // installedCall reports one tap formula and one cask at the given versions.
 func installedCall(formula, cask string) homebrewUpdateCall {
 	return homebrewUpdateCall{args: brewInfoArgs, result: testutil.SuccessResult(fmt.Sprintf(
-		`{"formulae":[{"name":testTapTool,"full_name":"example/tap/tool","installed":[{"version":%q}]}],`+
-			`"casks":[{"token":"codex","full_token":testTapCask,"installed":%q}]}`, formula, cask))}
+		`{"formulae":[{"name":"tool","full_name":"example/tap/tool","installed":[{"version":%q}]}],`+
+			`"casks":[{"token":"codex","full_token":"example/tap/codex","installed":%q}]}`, formula, cask))}
 }
 
 func assertHomebrewUpdateResult(t *testing.T, result *adapterm.UpdateResult, err error, want homebrewUpdateExpectation) {
