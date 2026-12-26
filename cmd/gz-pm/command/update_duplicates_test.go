@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -19,6 +20,28 @@ func TestUpdateCheckDuplicates(t *testing.T) {
 	t.Run("collection-does-not-fail", testUpdateCollectionDoesNotFail)
 	t.Run("flag-off", testUpdateDuplicateFlagOff)
 	t.Run("json-report", testUpdateDuplicateJSON)
+	t.Run("disabled-manager-not-queried", testUpdateDuplicateSkipsDisabled)
+}
+
+func testUpdateDuplicateSkipsDisabled(t *testing.T) {
+	enabled, disabled := &inventoryAdapter{}, &inventoryAdapter{}
+	useUpdateDuplicateFixtures(t, t.TempDir(), []string{t.TempDir()}, map[manager.ManagerID]adapterm.Adapter{
+		manager.ManagerHomebrew: enabled,
+		manager.ManagerNPM:      disabled,
+	}, &recordingUpdate{})
+	path := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "gz-pm", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("version: 1\nmanagers:\n  npm:\n    enabled: false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := executeUpdate(t, "--all", "--check-duplicates"); err != nil {
+		t.Fatalf("disabled-manager-not-queried exit: %v", err)
+	}
+	if enabled.calls != 1 || disabled.calls != 0 {
+		t.Fatalf("queried enabled=%d disabled=%d, want 1 and 0", enabled.calls, disabled.calls)
+	}
 }
 
 func testUpdateReportPrinted(t *testing.T) {

@@ -185,12 +185,12 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 		FailedPackages:  []string{},
 	}
 
-	if opts.DryRun {
-		result.Message = "Dry-run: would upgrade outdated pip packages"
-		return result, nil
-	}
 	if opts.Strategy == adapterm.StrategyFixed {
 		result.Message = "Strategy 'fixed': pip upgrade skipped"
+		return result, nil
+	}
+	if opts.DryRun {
+		result.Message = "Dry-run: would upgrade outdated pip packages"
 		return result, nil
 	}
 

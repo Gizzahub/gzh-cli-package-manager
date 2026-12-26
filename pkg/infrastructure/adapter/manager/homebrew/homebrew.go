@@ -181,7 +181,13 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 
 	// If dry-run, just simulate
 	if opts.DryRun {
-		return a.preview(ctx, opts.Packages, result)
+		preview, err := a.preview(ctx, opts.Packages, result)
+		// The fixed strategy still reports what is outdated, but must not
+		// announce it as an upgrade that a real run would perform.
+		if err == nil && preview.Success && opts.Strategy == adapterm.StrategyFixed {
+			preview.Message += "\nstrategy 'fixed': only Homebrew itself would be updated"
+		}
+		return preview, err
 	}
 
 	// Step 1: Update Homebrew itself
@@ -218,7 +224,11 @@ func (a *Adapter) upgrade(ctx context.Context, packages []string, result *adapte
 		return result, err
 	}
 
-	commands := [][]string{{"upgrade"}}
+	type upgradeCommand struct {
+		args     []string
+		packages []string
+	}
+	commands := []upgradeCommand{{args: []string{"upgrade"}}}
 	var missing []string
 	if len(packages) > 0 {
 		var present []string
@@ -228,16 +238,20 @@ func (a *Adapter) upgrade(ctx context.Context, packages []string, result *adapte
 		}
 		commands = nil
 		for _, pkg := range present {
-			commands = append(commands, []string{"upgrade", pkg})
+			// Without the kind, Homebrew can pick a formula that is not installed
+			// over the installed cask of the same name. The name stays as given:
+			// Homebrew permanently trusts the tap of any name that includes one.
+			key, _ := before.find(pkg)
+			commands = append(commands, upgradeCommand{[]string{"upgrade", "--" + key.kind, pkg}, []string{pkg}})
 		}
 	}
 
 	// One failed package must not hold back the others.
 	var failures []string
-	for _, args := range commands {
-		r, execErr := a.executor.Execute(ctx, "brew", args...)
-		if resultErr := cmdutil.CheckResult(r, execErr, "brew "+strings.Join(args, " ")); resultErr != nil {
-			result.FailedPackages = append(result.FailedPackages, args[1:]...)
+	for _, command := range commands {
+		r, execErr := a.executor.Execute(ctx, "brew", command.args...)
+		if resultErr := cmdutil.CheckResult(r, execErr, "brew "+strings.Join(command.args, " ")); resultErr != nil {
+			result.FailedPackages = append(result.FailedPackages, command.packages...)
 			failures = append(failures, resultErr.Error())
 		}
 		if ctx.Err() != nil {

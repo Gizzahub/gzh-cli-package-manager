@@ -254,16 +254,16 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 		FailedPackages:  []string{},
 	}
 
+	// Fixed strategy: skip updates
+	if opts.Strategy == adapterm.StrategyFixed {
+		result.Message = "Strategy 'fixed': chocolatey upgrade skipped"
+		return result, nil
+	}
+
 	// If dry-run, simulate
 	if opts.DryRun {
 		result.Message = "Dry-run: would upgrade all chocolatey packages"
 		a.logger.Info(ctx, "Dry-run mode: skipping actual update")
-		return result, nil
-	}
-
-	// Fixed strategy: skip updates
-	if opts.Strategy == adapterm.StrategyFixed {
-		result.Message = "Strategy 'fixed': chocolatey upgrade skipped"
 		return result, nil
 	}
 

@@ -20,6 +20,7 @@ const (
 	testBrewDoctorCommand             = "doctor"
 	testBrewUpdateCommand             = "update"
 	testBrewUpgradeCommand            = "upgrade"
+	testBrewOutdatedCommand           = "outdated"
 	testNonZeroExitCodeCaseName       = "non-zero exit code"
 	testCommandExecutionErrorCaseName = "command execution error"
 	testBrewStableStrategy            = "stable"
@@ -37,6 +38,7 @@ type homebrewUpdateCall struct {
 
 type homebrewUpdateExpectation struct {
 	err     error
+	failed  []string
 	message string
 	success bool
 	updated []string
@@ -74,7 +76,7 @@ func installedCall(formula, cask string) homebrewUpdateCall {
 			`"casks":[{"token":"codex","full_token":"example/tap/codex","installed":%q}]}`, formula, cask))}
 }
 
-func assertHomebrewUpdateResult(t *testing.T, result *adapterm.UpdateResult, err error, want homebrewUpdateExpectation) {
+func assertHomebrewUpdateResult(t *testing.T, result *adapterm.UpdateResult, err error, want *homebrewUpdateExpectation) {
 	t.Helper()
 	switch {
 	case want.err != nil:
@@ -101,6 +103,9 @@ func assertHomebrewUpdateResult(t *testing.T, result *adapterm.UpdateResult, err
 	}
 	if !slices.Equal(result.UpdatedPackages, want.updated) {
 		t.Errorf("UpdatedPackages = %v, want %v", result.UpdatedPackages, want.updated)
+	}
+	if want.failed != nil && !slices.Equal(result.FailedPackages, want.failed) {
+		t.Errorf("FailedPackages = %v, want %v", result.FailedPackages, want.failed)
 	}
 }
 
@@ -648,7 +653,7 @@ func TestAdapter_Update(t *testing.T) {
 		{
 			name:  "dry run mode",
 			opts:  adapterm.UpdateOptions{DryRun: true},
-			calls: []homebrewUpdateCall{{args: []string{"outdated", testBrewJSONFlag}, result: testutil.SuccessResult(`{"formulae":[{"name":"jq","installed_versions":["1.6"],"current_version":"1.7"}],"casks":[{"name":"codex","installed_versions":["1"],"current_version":"2"}]}`)}},
+			calls: []homebrewUpdateCall{{args: []string{testBrewOutdatedCommand, testBrewJSONFlag}, result: testutil.SuccessResult(`{"formulae":[{"name":"jq","installed_versions":["1.6"],"current_version":"1.7"}],"casks":[{"name":"codex","installed_versions":["1"],"current_version":"2"}]}`)}},
 			want: homebrewUpdateExpectation{
 				success: true,
 				updated: []string{},
@@ -744,13 +749,24 @@ func TestAdapter_Update(t *testing.T) {
 			calls: []homebrewUpdateCall{
 				{args: []string{testBrewUpdateCommand}, result: testutil.SuccessResult("")},
 				installedCall("1", "1"),
-				{args: []string{testBrewUpgradeCommand, testTapTool}, result: testutil.FailureResult(1, "no bottle")},
-				{args: []string{testBrewUpgradeCommand, "codex"}, result: testutil.SuccessResult("")},
+				{args: []string{testBrewUpgradeCommand, "--formula", testTapTool}, result: testutil.FailureResult(1, "no bottle")},
+				{args: []string{testBrewUpgradeCommand, "--cask", "codex"}, result: testutil.SuccessResult("")},
 				installedCall("1", "2"),
 			},
 			want: homebrewUpdateExpectation{
 				updated: []string{testTapCask},
-				message: "brew upgrade tool failed: no bottle\nupdated: example/tap/codex\nnot installed, skipped: absent",
+				failed:  []string{testTapTool},
+				message: "brew upgrade --formula tool failed: no bottle\nupdated: example/tap/codex\nnot installed, skipped: absent",
+			},
+		},
+		{
+			name:  "fixed dry run says that packages stay",
+			opts:  adapterm.UpdateOptions{DryRun: true, Strategy: adapterm.StrategyFixed},
+			calls: []homebrewUpdateCall{{args: []string{testBrewOutdatedCommand, testBrewJSONFlag}, result: testutil.SuccessResult(`{"formulae":[{"name":"jq","installed_versions":["1.6"],"current_version":"1.7"}],"casks":[]}`)}},
+			want: homebrewUpdateExpectation{
+				success: true,
+				updated: []string{},
+				message: "Dry-run: available Homebrew updates: jq 1.6 -> 1.7\nstrategy 'fixed': only Homebrew itself would be updated",
 			},
 		},
 		{
@@ -797,7 +813,7 @@ func TestAdapter_Update(t *testing.T) {
 			opts: adapterm.UpdateOptions{DryRun: true, Packages: []string{testTapTool, testTapCask, testAbsentPackage}},
 			calls: []homebrewUpdateCall{
 				installedCall("1", "1"),
-				{args: []string{"outdated", testBrewJSONFlag, "--greedy"}, result: testutil.SuccessResult(`{"formulae":[{"name":"example/tap/tool","installed_versions":["1"],"current_version":"2"},{"name":"jq","installed_versions":["1"],"current_version":"2"}],"casks":[{"name":"codex","installed_versions":["1"],"current_version":"2"}]}`)},
+				{args: []string{testBrewOutdatedCommand, testBrewJSONFlag, "--greedy"}, result: testutil.SuccessResult(`{"formulae":[{"name":"example/tap/tool","installed_versions":["1"],"current_version":"2"},{"name":"jq","installed_versions":["1"],"current_version":"2"}],"casks":[{"name":"codex","installed_versions":["1"],"current_version":"2"}]}`)},
 			},
 			want: homebrewUpdateExpectation{
 				success: true,
@@ -813,7 +829,7 @@ func TestAdapter_Update(t *testing.T) {
 			result, err := NewAdapter(testutil.NewMockExecutor(executor), testutil.NewMockLogger()).Update(context.Background(), tt.opts)
 			verify()
 
-			assertHomebrewUpdateResult(t, result, err, tt.want)
+			assertHomebrewUpdateResult(t, result, err, &tt.want)
 		})
 	}
 }

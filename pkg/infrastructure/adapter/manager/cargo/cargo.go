@@ -196,12 +196,12 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 		FailedPackages:  []string{},
 	}
 
-	if opts.DryRun {
-		result.Message = "Dry-run: would run cargo install-update -a"
-		return result, nil
-	}
 	if opts.Strategy == adapterm.StrategyFixed {
 		result.Message = "Strategy 'fixed': cargo update skipped"
+		return result, nil
+	}
+	if opts.DryRun {
+		result.Message = "Dry-run: would run cargo install-update -a"
 		return result, nil
 	}
 

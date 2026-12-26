@@ -192,12 +192,12 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 		FailedPackages:  []string{},
 	}
 
-	if opts.DryRun {
-		result.Message = "Dry-run: would run apt-get update && apt-get upgrade -y"
-		return result, nil
-	}
 	if opts.Strategy == adapterm.StrategyFixed {
 		result.Message = "Strategy 'fixed': apt upgrade skipped"
+		return result, nil
+	}
+	if opts.DryRun {
+		result.Message = "Dry-run: would run apt-get update && apt-get upgrade -y"
 		return result, nil
 	}
 

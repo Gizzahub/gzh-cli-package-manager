@@ -162,12 +162,12 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 		FailedPackages:  []string{},
 	}
 
-	if opts.DryRun {
-		result.Message = "Dry-run: would run npm update -g"
-		return result, nil
-	}
 	if opts.Strategy == adapterm.StrategyFixed {
 		result.Message = "Strategy 'fixed': npm update skipped"
+		return result, nil
+	}
+	if opts.DryRun {
+		result.Message = "Dry-run: would run npm update -g"
 		return result, nil
 	}
 

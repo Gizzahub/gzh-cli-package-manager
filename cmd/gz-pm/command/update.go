@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/dto"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/application/port/input"
+	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
 )
 
 var (
@@ -73,7 +75,7 @@ Examples:
 		}
 
 		if updateCheckDuplicates {
-			writeUpdateDuplicateReport(cmd)
+			writeUpdateDuplicateReport(cmd, req.Disabled)
 		}
 
 		ctx := cmd.Context()
@@ -185,8 +187,9 @@ func displayUpdateSummary(summary *dto.UpdateSummary) {
 
 // writeUpdateDuplicateReport prints the status duplicates report.
 // A warning, a note, or a collection failure is written to the command
-// error stream and does not stop the update.
-func writeUpdateDuplicateReport(cmd *cobra.Command) {
+// error stream and does not stop the update. Managers that the update leaves
+// out as disabled are not queried.
+func writeUpdateDuplicateReport(cmd *cobra.Command, disabled []manager.ManagerID) {
 	home, search, err := currentDuplicateEnvironment()
 	if err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "duplicate report: %v\n", err)
@@ -196,7 +199,11 @@ func writeUpdateDuplicateReport(cmd *cobra.Command) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	findings, err := collectDuplicateFindings(ctx, managerAdapters, home, search)
+	adapters := maps.Clone(managerAdapters)
+	for _, id := range disabled {
+		delete(adapters, id)
+	}
+	findings, err := collectDuplicateFindings(ctx, adapters, home, search)
 	if err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "duplicate report: %v\n", err)
 		return

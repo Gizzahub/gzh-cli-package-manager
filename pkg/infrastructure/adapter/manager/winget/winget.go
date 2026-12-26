@@ -383,6 +383,11 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 		FailedPackages:  []string{},
 	}
 
+	if opts.Strategy == adapterm.StrategyFixed {
+		result.Message = "Strategy 'fixed': winget update skipped"
+		return result, nil
+	}
+
 	// If dry-run, simulate
 	if opts.DryRun {
 		result.Message = "Dry-run: would upgrade all winget packages"
@@ -392,11 +397,6 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 
 	// Run winget upgrade --all
 	args := []string{"upgrade", "--all", "--disable-interactivity"}
-	if opts.Strategy == adapterm.StrategyFixed {
-		result.Message = "Strategy 'fixed': winget update skipped"
-		return result, nil
-	}
-
 	upgradeResult, err := a.executor.Execute(ctx, wingetCommand, args...)
 	if err != nil {
 		result.Success = false

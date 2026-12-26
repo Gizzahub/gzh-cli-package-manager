@@ -92,6 +92,32 @@ func TestNewManagerAdaptersUpdateUseCaseSupportsAptAndPacmanDryRun(t *testing.T)
 	}
 }
 
+func TestFixedPreviewMatchesFixedRunWithoutCommands(t *testing.T) {
+	executor := testutil.NewMockExecutor(func(_ context.Context, command string, args ...string) (*output.ExecutionResult, error) {
+		t.Errorf("fixed strategy executed %s %v", command, args)
+		return testutil.SuccessResult(""), nil
+	})
+	adapters := newManagerAdapters(executor, testutil.NewMockLogger())
+	// Homebrew and asdf still update themselves under the fixed strategy.
+	delete(adapters, manager.ManagerHomebrew)
+	delete(adapters, manager.ManagerASDF)
+	for id, adapter := range adapters {
+		t.Run(string(id), func(t *testing.T) {
+			run, err := adapter.Update(context.Background(), adapterm.UpdateOptions{Strategy: adapterm.StrategyFixed})
+			if err != nil {
+				t.Fatalf("fixed run: %v", err)
+			}
+			preview, err := adapter.Update(context.Background(), adapterm.UpdateOptions{Strategy: adapterm.StrategyFixed, DryRun: true})
+			if err != nil {
+				t.Fatalf("fixed preview: %v", err)
+			}
+			if preview.Message != run.Message {
+				t.Errorf("preview message = %q, want %q", preview.Message, run.Message)
+			}
+		})
+	}
+}
+
 type adapterRegistryRepository struct {
 	managers map[manager.ManagerID]*manager.Manager
 }

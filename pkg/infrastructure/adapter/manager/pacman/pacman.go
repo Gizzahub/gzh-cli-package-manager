@@ -176,12 +176,12 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 		FailedPackages:  []string{},
 	}
 
-	if opts.DryRun {
-		result.Message = "Dry-run: would run pacman -Syu --noconfirm"
-		return result, nil
-	}
 	if opts.Strategy == adapterm.StrategyFixed {
 		result.Message = "Strategy 'fixed': pacman upgrade skipped"
+		return result, nil
+	}
+	if opts.DryRun {
+		result.Message = "Dry-run: would run pacman -Syu --noconfirm"
 		return result, nil
 	}
 

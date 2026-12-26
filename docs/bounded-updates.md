@@ -41,7 +41,8 @@ managers:
 ```
 
 Use `--dry-run` with a `fixed` policy; a non-dry bounded run rejects it so a
-report-only policy can never advance the persistent state. For Homebrew, each selected package runs as `brew upgrade <package>`. Homebrew
+report-only policy can never advance the persistent state. For Homebrew, each selected package runs as
+`brew upgrade --formula <package>` or `brew upgrade --cask <package>`, matching what is installed. Homebrew
 may install or update dependencies required by that package; gz-pm reports the
 direct selected package and cannot precompute every dependency change. The
 existing `fixed` strategy does not perform package upgrades.

@@ -437,16 +437,16 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 		FailedPackages:  []string{},
 	}
 
+	// Fixed strategy: skip updates
+	if opts.Strategy == adapterm.StrategyFixed {
+		result.Message = "Strategy 'fixed': scoop update skipped"
+		return result, nil
+	}
+
 	// If dry-run, simulate
 	if opts.DryRun {
 		result.Message = "Dry-run: would update all scoop packages"
 		a.logger.Info(ctx, "Dry-run mode: skipping actual update")
-		return result, nil
-	}
-
-	// Fixed strategy: skip updates
-	if opts.Strategy == adapterm.StrategyFixed {
-		result.Message = "Strategy 'fixed': scoop update skipped"
 		return result, nil
 	}
 

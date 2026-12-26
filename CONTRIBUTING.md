@@ -281,7 +281,7 @@ goimports -w .
 ```go
 // ✅ GOOD - Clear, Go-style naming
 type ManagerRepository interface {
-    FindInstalled(ctx context.Context) ([]*Manager, error)
+    FindInstalled(ctx context.Context, exclude ...ManagerID) ([]*Manager, error)
     Save(ctx context.Context, m *Manager) error
 }
 
