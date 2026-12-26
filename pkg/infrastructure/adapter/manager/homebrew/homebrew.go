@@ -181,11 +181,11 @@ func (a *Adapter) Update(ctx context.Context, opts adapterm.UpdateOptions) (*ada
 
 	// If dry-run, just simulate
 	if opts.DryRun {
-		preview, err := a.preview(ctx, opts.Packages, result)
+		preview, err := a.preview(ctx, opts, result)
 		// The fixed strategy still reports what is outdated, but must not
 		// announce it as an upgrade that a real run would perform.
 		if err == nil && preview.Success && opts.Strategy == adapterm.StrategyFixed {
-			preview.Message += "\nstrategy 'fixed': only Homebrew itself would be updated"
+			preview.Message += "\nstrategy 'fixed': packages would not be upgraded"
 		}
 		return preview, err
 	}
@@ -297,7 +297,8 @@ func missingSuffix(missing []string) string {
 	return "\nnot installed, skipped: " + strings.Join(missing, ", ")
 }
 
-func (a *Adapter) preview(ctx context.Context, packages []string, result *adapterm.UpdateResult) (*adapterm.UpdateResult, error) {
+func (a *Adapter) preview(ctx context.Context, opts adapterm.UpdateOptions, result *adapterm.UpdateResult) (*adapterm.UpdateResult, error) {
+	packages := opts.Packages
 	args := []string{"outdated", "--json=v2"}
 	var installed *installedPackages
 	var missing []string
@@ -311,7 +312,10 @@ func (a *Adapter) preview(ctx context.Context, packages []string, result *adapte
 		var present []string
 		present, missing = installed.split(packages)
 		if len(present) == 0 {
-			return noneInstalled(result, missing), nil
+			result = noneInstalled(result, missing)
+			// A fixed run never touches packages, so a missing one cannot fail it.
+			result.Success = opts.Strategy == adapterm.StrategyFixed
+			return result, nil
 		}
 		for _, pkg := range present {
 			key, _ := installed.find(pkg)

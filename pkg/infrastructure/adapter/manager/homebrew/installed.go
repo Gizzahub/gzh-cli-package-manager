@@ -80,13 +80,26 @@ func (p *installedPackages) add(kind, version, fullName, name string, others []s
 	}
 	key := packageKey{kind, fullName}
 	p.versions[key] = version
-	for _, spelling := range append([]string{fullName, name}, others...) {
+	spellings := append([]string{fullName, name}, others...)
+	for _, spelling := range spellings {
 		p.names[packageKey{kind, spelling}] = key
+	}
+	// find looks names up in lower case. An entry already spelled that way keeps
+	// its place, as it is the one Homebrew would choose.
+	for _, spelling := range spellings {
+		lower := packageKey{kind, strings.ToLower(spelling)}
+		if _, taken := p.names[lower]; !taken {
+			p.names[lower] = key
+		}
 	}
 }
 
-// find resolves a name as Homebrew does: a formula wins over a cask.
+// find resolves a name as Homebrew does: ignoring case, and with a formula
+// winning over a cask. Homebrew does not lower-case arguments that contain a
+// slash up front, but it still ignores case when it resolves a tap-qualified
+// name. Real paths never match an installed name in either case.
 func (p *installedPackages) find(name string) (packageKey, bool) {
+	name = strings.ToLower(name)
 	if key, ok := p.names[packageKey{kindFormula, name}]; ok {
 		return key, true
 	}

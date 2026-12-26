@@ -28,6 +28,9 @@ const (
 	testTapCask                       = "example/tap/codex"
 	testAbsentPackage                 = "absent"
 	testTapTool                       = "tool"
+	testGreedyFlag                    = "--greedy"
+	testFormulaFlag                   = "--formula"
+	testCaskFlag                      = "--cask"
 )
 
 type homebrewUpdateCall struct {
@@ -749,8 +752,8 @@ func TestAdapter_Update(t *testing.T) {
 			calls: []homebrewUpdateCall{
 				{args: []string{testBrewUpdateCommand}, result: testutil.SuccessResult("")},
 				installedCall("1", "1"),
-				{args: []string{testBrewUpgradeCommand, "--formula", testTapTool}, result: testutil.FailureResult(1, "no bottle")},
-				{args: []string{testBrewUpgradeCommand, "--cask", "codex"}, result: testutil.SuccessResult("")},
+				{args: []string{testBrewUpgradeCommand, testFormulaFlag, testTapTool}, result: testutil.FailureResult(1, "no bottle")},
+				{args: []string{testBrewUpgradeCommand, testCaskFlag, "codex"}, result: testutil.SuccessResult("")},
 				installedCall("1", "2"),
 			},
 			want: homebrewUpdateExpectation{
@@ -766,7 +769,7 @@ func TestAdapter_Update(t *testing.T) {
 			want: homebrewUpdateExpectation{
 				success: true,
 				updated: []string{},
-				message: "Dry-run: available Homebrew updates: jq 1.6 -> 1.7\nstrategy 'fixed': only Homebrew itself would be updated",
+				message: "Dry-run: available Homebrew updates: jq 1.6 -> 1.7\nstrategy 'fixed': packages would not be upgraded",
 			},
 		},
 		{
@@ -779,6 +782,25 @@ func TestAdapter_Update(t *testing.T) {
 			want: homebrewUpdateExpectation{
 				updated: []string{},
 				message: "none of the selected Homebrew packages is installed: absent",
+			},
+		},
+		{
+			name:  "dry run fails when no selected package is installed",
+			opts:  adapterm.UpdateOptions{DryRun: true, Packages: []string{testAbsentPackage}},
+			calls: []homebrewUpdateCall{installedCall("1", "1")},
+			want: homebrewUpdateExpectation{
+				updated: []string{},
+				message: "none of the selected Homebrew packages is installed: absent",
+			},
+		},
+		{
+			name:  "fixed dry run succeeds when no selected package is installed",
+			opts:  adapterm.UpdateOptions{DryRun: true, Strategy: adapterm.StrategyFixed, Packages: []string{testAbsentPackage}},
+			calls: []homebrewUpdateCall{installedCall("1", "1")},
+			want: homebrewUpdateExpectation{
+				success: true,
+				updated: []string{},
+				message: "none of the selected Homebrew packages is installed: absent\nstrategy 'fixed': packages would not be upgraded",
 			},
 		},
 		{
@@ -813,7 +835,7 @@ func TestAdapter_Update(t *testing.T) {
 			opts: adapterm.UpdateOptions{DryRun: true, Packages: []string{testTapTool, testTapCask, testAbsentPackage}},
 			calls: []homebrewUpdateCall{
 				installedCall("1", "1"),
-				{args: []string{testBrewOutdatedCommand, testBrewJSONFlag, "--greedy"}, result: testutil.SuccessResult(`{"formulae":[{"name":"example/tap/tool","installed_versions":["1"],"current_version":"2"},{"name":"jq","installed_versions":["1"],"current_version":"2"}],"casks":[{"name":"codex","installed_versions":["1"],"current_version":"2"}]}`)},
+				{args: []string{testBrewOutdatedCommand, testBrewJSONFlag, testGreedyFlag}, result: testutil.SuccessResult(`{"formulae":[{"name":"example/tap/tool","installed_versions":["1"],"current_version":"2"},{"name":"jq","installed_versions":["1"],"current_version":"2"}],"casks":[{"name":"codex","installed_versions":["1"],"current_version":"2"}]}`)},
 			},
 			want: homebrewUpdateExpectation{
 				success: true,
@@ -831,6 +853,127 @@ func TestAdapter_Update(t *testing.T) {
 
 			assertHomebrewUpdateResult(t, result, err, &tt.want)
 		})
+	}
+}
+
+// sharedNameCall reports a formula and a cask that are both named docker, and a
+// cask that was renamed from old-editor to editor.
+func sharedNameCall(formula, cask, editor string) homebrewUpdateCall {
+	return homebrewUpdateCall{args: brewInfoArgs, result: testutil.SuccessResult(fmt.Sprintf(
+		`{"formulae":[{"name":"docker","full_name":"docker","installed":[{"version":%q}]}],`+
+			`"casks":[{"token":"docker","full_token":"docker","installed":%q},`+
+			`{"token":"editor","full_token":"editor","old_tokens":["old-editor"],"installed":%q}]}`, formula, cask, editor))}
+}
+
+// mixedCaseCall reports a formula with an alias, and a tap whose name has capitals.
+func mixedCaseCall(gnupg, tool string) homebrewUpdateCall {
+	return homebrewUpdateCall{args: brewInfoArgs, result: testutil.SuccessResult(fmt.Sprintf(
+		`{"formulae":[{"name":"gnupg","full_name":"gnupg","aliases":["gpg"],"installed":[{"version":%q}]},`+
+			`{"name":"tool","full_name":"Example/Tap/tool","installed":[{"version":%q}]}],"casks":[]}`, gnupg, tool))}
+}
+
+func TestAdapter_Update_NameResolution(t *testing.T) {
+	outdatedArgs := []string{testBrewOutdatedCommand, testBrewJSONFlag, testGreedyFlag}
+	brewUpdate := homebrewUpdateCall{args: []string{testBrewUpdateCommand}, result: testutil.SuccessResult("")}
+	upgrade := func(kindFlag, name string) homebrewUpdateCall {
+		return homebrewUpdateCall{args: []string{testBrewUpgradeCommand, kindFlag, name}, result: testutil.SuccessResult("")}
+	}
+	sharedNames := []string{"docker", "old-editor"}
+	mixedCase := []string{"GPG", "Example/Tap/tool", "example/tap/TOOL", "Absent"}
+	tests := []struct {
+		name  string
+		opts  adapterm.UpdateOptions
+		calls []homebrewUpdateCall
+		want  homebrewUpdateExpectation
+	}{
+		{
+			name: "preview picks the formula over the cask of the same name",
+			opts: adapterm.UpdateOptions{DryRun: true, Packages: sharedNames},
+			calls: []homebrewUpdateCall{
+				sharedNameCall("1", "10", "5"),
+				{args: outdatedArgs, result: testutil.SuccessResult(`{"formulae":[{"name":"docker","installed_versions":["1"],"current_version":"2"}],"casks":[{"name":"docker","installed_versions":["10"],"current_version":"11"},{"name":"editor","installed_versions":["5"],"current_version":"6"}]}`)},
+			},
+			want: homebrewUpdateExpectation{
+				success: true,
+				updated: []string{},
+				message: "Dry-run: available Homebrew updates: docker 1 -> 2, editor 5 -> 6",
+			},
+		},
+		{
+			name: "upgrade picks the formula over the cask of the same name",
+			opts: adapterm.UpdateOptions{Packages: sharedNames},
+			calls: []homebrewUpdateCall{
+				brewUpdate,
+				sharedNameCall("1", "10", "5"),
+				upgrade(testFormulaFlag, "docker"),
+				upgrade(testCaskFlag, "old-editor"),
+				sharedNameCall("2", "10", "6"),
+			},
+			want: homebrewUpdateExpectation{
+				success: true,
+				updated: []string{"docker", "editor"},
+				message: "Homebrew and 2 packages updated successfully",
+			},
+		},
+		{
+			name: "preview ignores the case of names",
+			opts: adapterm.UpdateOptions{DryRun: true, Packages: mixedCase},
+			calls: []homebrewUpdateCall{
+				mixedCaseCall("1", "3"),
+				{args: outdatedArgs, result: testutil.SuccessResult(`{"formulae":[{"name":"gnupg","installed_versions":["1"],"current_version":"2"},{"name":"Example/Tap/tool","installed_versions":["3"],"current_version":"4"}],"casks":[]}`)},
+			},
+			want: homebrewUpdateExpectation{
+				success: true,
+				updated: []string{},
+				message: "Dry-run: available Homebrew updates: gnupg 1 -> 2, Example/Tap/tool 3 -> 4\nnot installed, skipped: Absent",
+			},
+		},
+		{
+			name: "upgrade ignores the case of names but passes them as typed",
+			opts: adapterm.UpdateOptions{Packages: mixedCase},
+			calls: []homebrewUpdateCall{
+				brewUpdate,
+				mixedCaseCall("1", "3"),
+				upgrade(testFormulaFlag, "GPG"),
+				upgrade(testFormulaFlag, "Example/Tap/tool"),
+				upgrade(testFormulaFlag, "example/tap/TOOL"),
+				mixedCaseCall("2", "4"),
+			},
+			want: homebrewUpdateExpectation{
+				success: true,
+				updated: []string{"Example/Tap/tool", "gnupg"},
+				message: "Homebrew and 2 packages updated successfully\nnot installed, skipped: Absent",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			executor, verify := newHomebrewUpdateExecutor(t, tt.calls)
+			result, err := NewAdapter(testutil.NewMockExecutor(executor), testutil.NewMockLogger()).Update(context.Background(), tt.opts)
+			verify()
+			assertHomebrewUpdateResult(t, result, err, &tt.want)
+		})
+	}
+}
+
+// Homebrew lower-cases the name it is given, so of two spellings that differ
+// only in case the lower-case one wins, whichever is listed first.
+func TestInstalledPackages_FindPrefersLowerCaseSpelling(t *testing.T) {
+	const lowerCase = "foo"
+	for _, order := range [][]string{{testTapTool, lowerCase}, {lowerCase, testTapTool}} {
+		installed := &installedPackages{versions: map[packageKey]string{}, names: map[packageKey]packageKey{}}
+		for _, name := range order {
+			var aliases []string
+			if name == testTapTool {
+				aliases = []string{"Foo"}
+			}
+			installed.add(kindFormula, "1", name, name, aliases)
+		}
+		for _, typed := range []string{lowerCase, "Foo"} {
+			if key, _ := installed.find(typed); key.name != lowerCase {
+				t.Errorf("order %v: find(%q) = %q, want %q", order, typed, key.name, lowerCase)
+			}
+		}
 	}
 }
 

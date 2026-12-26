@@ -115,7 +115,7 @@ package output
 
 type ManagerRepository interface {
     FindAll(ctx context.Context) ([]*domain.Manager, error)
-    FindInstalled(ctx context.Context) ([]*domain.Manager, error)
+    FindInstalled(ctx context.Context, exclude ...domain.ManagerID) ([]*domain.Manager, error)
     FindByID(ctx context.Context, id domain.ManagerID) (*domain.Manager, error)
     Save(ctx context.Context, m *domain.Manager) error
 }
