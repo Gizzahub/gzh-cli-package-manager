@@ -44,9 +44,7 @@ ______________________________________________________________________
 
 **Priority**: P0 (Critical)
 **Phase**: MVP
-**Source**: \[UC-001-update-enhanced.md\](docs/specifications/use-cases/UC-001-update-enhanced.md#L
-
-18.
+**Source**: [UC-001-update-enhanced.md](docs/specifications/use-cases/UC-001-update-enhanced.md#command-variants)
 
 **Description**: Support multiple version update strategies to control update behavior.
 
@@ -99,7 +97,7 @@ ______________________________________________________________________
 
 **Priority**: P1 (High)
 **Phase**: MVP
-**Source**: [UC-001-update-enhanced.md](docs/specifications/use-cases/UC-001-update-enhanced.md#L36)
+**Source**: [UC-001-update-enhanced.md](docs/specifications/use-cases/UC-001-update-enhanced.md#expected-output-format)
 
 **Description**: Provide rich, human-readable output with progress indication.
 
@@ -174,7 +172,7 @@ ______________________________________________________________________
 
 **Priority**: P2 (Medium)
 **Phase**: v1.1
-**Source**: [UC-001-update-enhanced.md](docs/specifications/use-cases/UC-001-update-enhanced.md#L50)
+**Source**: [UC-001-update-enhanced.md](docs/specifications/use-cases/UC-001-update-enhanced.md#environment-conflicts)
 
 **Description**: Report commands installed by more than one provider. The report is the `gz-pm status duplicates` text or JSON.
 
@@ -202,7 +200,7 @@ ______________________________________________________________________
 
 **Priority**: P1 (High)
 **Phase**: MVP
-**Source**: [UC-001-update-enhanced.md](docs/specifications/use-cases/UC-001-update-enhanced.md#L159)
+**Source**: [UC-001-update-enhanced.md](docs/specifications/use-cases/UC-001-update-enhanced.md#environment-conflicts)
 
 **Description**: Detect and handle special environments (conda, virtualenv, Docker).
 
