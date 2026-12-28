@@ -127,7 +127,7 @@ ______________________________________________________________________
 1. **Adding CGO dependencies**
 
    - ⚠️ Breaks cross-compilation
-   - ✅ Check: `./scripts/check-cgo.sh`
+   - ✅ Follow the [CGO build check](docs/.claude-context/build-guide.md#cgo-policy).
 
 ______________________________________________________________________
 

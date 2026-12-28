@@ -56,9 +56,13 @@ make clean
 
 ## CGO Policy
 
-- **CGO_ENABLED=0** enforced
-- Must use pure Go alternatives
-- Check with: `./scripts/check-cgo.sh`
+Use pure Go dependencies. From the repository root, run `CGO_ENABLED=0 make build`
+to check that the CLI builds without CGO for the current target. A successful
+build does not establish compatibility with every release platform.
+
+The [snapshot builder](../../scripts/release/snapshot-archives.sh) sets
+`CGO_ENABLED=0` explicitly. The [local build](../../.make/build.mk) inherits
+the Go environment.
 
 ## Binary Output
 

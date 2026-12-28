@@ -86,13 +86,13 @@ find pkg cmd -name "*.go" -exec wc -l {} \; | awk '$1 > 500 {print $2 ": " $1 " 
 ### ADR-006: No CGO Dependencies
 
 - **Why**: Cross-compilation simplicity, static binaries, faster builds
-- **Impact**: `CGO_ENABLED=0` enforced in Makefile
+- **Impact**: Release archives must build without CGO.
 - **Consequence**: Must use pure Go alternatives (e.g., `modernc.org/sqlite` not `go-sqlite3`)
-- **Validation**: Run `./scripts/check-cgo.sh` to ensure no CGO deps
+- **Validation**: See the [CGO build check](build-guide.md#cgo-policy).
 
 ### Go Version Requirement
 
-- **Consumer minimum**: Go 1.24.0+ (ADR-004)
+- **Consumer minimum**: The `go` directive in [go.mod](../../go.mod) (ADR-004)
 - **Recommended development toolchain**: `toolchain` in `go.mod`
 - **Compatibility evidence**: CI builds, tests, and vets with Go 1.24.11 using
   `GOTOOLCHAIN=local` and `-mod=readonly`
