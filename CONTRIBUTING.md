@@ -39,25 +39,8 @@ ______________________________________________________________________
 
 ### Quick Start
 
-```bash
-# Clone the repository
-git clone https://github.com/gizzahub/gzh-cli-package-manager.git
-cd gzh-cli-package-manager
-
-# Install dependencies
-go mod download
-
-# Build the project
-make build
-
-# Run tests
-make test
-
-# Install locally
-make install
-```
-
-______________________________________________________________________
+For a local installation, follow [From Source](README.md#from-source).
+To work on the repository without installing the CLI, use [Development Setup](#development-setup).
 
 ## Development Setup
 
@@ -116,40 +99,15 @@ go install github.com/AlekSi/gocov-xml@latest
 
 ### 4. Clone and Build
 
-```bash
-git clone https://github.com/gizzahub/gzh-cli-package-manager.git
-cd gzh-cli-package-manager
-
-# Confirm the selected Go toolchain
-go version
-
-# Download dependencies
-go mod download
-
-# Build project
-make build
-
-# Verify build
-./build/gz-pm version
-```
+Clone the project as shown in [From Source](README.md#from-source).
+From the checkout, confirm the toolchain with `go version`, run `go mod download`
+and follow the [build guide](docs/.claude-context/build-guide.md).
+Verify the local output with `./build/gz-pm version`.
 
 ### 5. Run Tests
 
-```bash
-# Unit tests only
-make test-unit
-
-# Integration tests (requires Docker)
-make test-integration
-
-# All tests with coverage
-make test-coverage
-
-# Specific package tests
-go test -v ./pkg/domain/manager/...
-```
-
-______________________________________________________________________
+Start with the unit suite in [Running Tests](#running-tests).
+Integration checks require Docker.
 
 ## Architecture Overview
 
@@ -808,28 +766,10 @@ echo "✅ E2E tests passed"
 
 ### Running Tests
 
-```bash
-# Unit tests only (fast)
-make test-unit
-
-# Integration tests (requires Docker)
-make test-integration
-
-# Full implemented suite (dedicated E2E automation is not implemented yet)
-go test ./...
-
-# All tests with coverage
-make test-coverage
-
-# Specific package
-go test -v ./pkg/domain/manager/...
-
-# With race detection
-go test -race ./...
-
-# Short mode (skip integration/E2E)
-go test -short ./...
-```
+The [test guide](docs/.claude-context/testing-guide.md#running-tests) lists the
+unit, integration, coverage, package and race checks. Choose the narrowest scope
+that covers the change. The example shell script above illustrates an end-to-end
+scenario. It is not a dedicated automated suite.
 
 ### Test Organization
 
@@ -1166,14 +1106,8 @@ ______________________________________________________________________
 
 **Build Fails**:
 
-```bash
-# Check Go version
-go version  # Must be 1.24+
-
-# Clean and rebuild
-make clean
-make build
-```
+Compare `go version` with [go.mod](go.mod), then use the
+[build guide](docs/.claude-context/build-guide.md) to clean and rebuild.
 
 **Tests Fail**:
 

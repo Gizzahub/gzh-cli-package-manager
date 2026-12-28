@@ -68,13 +68,9 @@ make clean
 
 ## Quick Reference
 
-```bash
-# Most common commands
-make build           # Build binary
-make test           # Run unit tests
-make quality        # Full quality suite (fmt + lint + test)
-make clean          # Clean artifacts
+See [Running Tests](testing-guide.md#running-tests) for test targets and scope.
 
+```bash
 # Binary location after build
 ./build/gz-pm version
 
