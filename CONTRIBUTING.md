@@ -32,7 +32,7 @@ ______________________________________________________________________
 
 ### Prerequisites
 
-- **Go 1.24.0+** (required - see ADR-004); the Go toolchain specified in `go.mod` is recommended for development
+- **Go 1.26.0+** (required - see ADR-011); the Go toolchain specified in `go.mod` is recommended for development
 - **Git** for version control
 - **Make** for build automation
 - **Docker** (optional, for integration tests)
@@ -62,7 +62,7 @@ from [Go downloads](https://go.dev/dl/) and follow the
 go version  # Compare with the toolchain directive in go.mod
 ```
 
-Go 1.24.0+ remains the consumer minimum. Go 1.24.11 is exercised only by the
+Go 1.26.0+ remains the consumer minimum. Go 1.26.0 is exercised only by the
 CI compatibility job; it is not the recommended local development installation.
 
 ### 2. Set Up Your Environment

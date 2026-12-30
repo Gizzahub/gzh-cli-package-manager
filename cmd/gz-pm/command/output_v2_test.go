@@ -1,0 +1,23 @@
+package command
+
+import (
+	"testing"
+
+	"github.com/spf13/cobra"
+
+	"github.com/gizzahub/gzh-cli-core/cli"
+)
+
+func TestCLIOutputPolicy(t *testing.T) {
+	root := NewRootCmd()
+	cli.DeclareCobraBuiltins(root)
+	if err := cli.ValidateOutputTree(root); err != nil {
+		t.Fatal(err)
+	}
+	missing := &cobra.Command{Use: "unclassified-output", Hidden: true}
+	root.AddCommand(missing)
+	defer root.RemoveCommand(missing)
+	if cli.ValidateOutputTree(root) == nil {
+		t.Fatal("unclassified hidden command accepted")
+	}
+}

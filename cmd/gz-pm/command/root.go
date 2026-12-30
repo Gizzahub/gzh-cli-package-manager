@@ -3,8 +3,11 @@ package command
 import (
 	"fmt"
 	"os"
+	"sync"
 
 	"github.com/spf13/cobra"
+
+	"github.com/gizzahub/gzh-cli-core/cli"
 )
 
 // rootCmd represents the base command when called without any subcommands.
@@ -24,31 +27,24 @@ making it easy to update, configure, and maintain your development environment.`
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() {
-	if err := rootCmd.Execute(); err != nil {
+	if err := NewRootCmd().Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-// NewRootCmd returns a copy of the root command for embedding in other CLIs.
-// This allows other projects to integrate gz-pm as a subcommand.
-//
-// Example usage:
-//
-//	pmCmd := command.NewRootCmd()
-//	pmCmd.Use = "pm"  // Customize the command name
-//	rootCmd.AddCommand(pmCmd)
+// NewRootCmd returns the standalone command including global diagnostics.
 func NewRootCmd() *cobra.Command {
-	// Return a copy of the configured root command
+	registerDiagnostics()
 	return rootCmd
 }
 
-func init() {
-	// Here you will define your flags and configuration settings.
-	// Cobra supports persistent flags, which, if defined here,
-	// will be global for your application.
+func init() { cli.DeclareTextOutput(rootCmd) }
 
-	// Cobra also supports local flags, which will only run
-	// when this action is called directly.
-	// rootCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
-}
+// NewEmbeddedCmd uses the host command’s diagnostics.
+func NewEmbeddedCmd() *cobra.Command { return rootCmd }
+
+var registerDiagnostics = sync.OnceFunc(func() {
+	var diagnostics cli.GlobalFlags
+	cli.AddGlobalV2Flags(rootCmd, &diagnostics)
+})

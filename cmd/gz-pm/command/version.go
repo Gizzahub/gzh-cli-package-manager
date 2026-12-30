@@ -9,17 +9,25 @@ import (
 )
 
 // versionCmd represents the version command.
-var versionCmd = &cobra.Command{
-	Use:   "version",
-	Short: "Display version information",
-	Long: `Display version information including the semantic version,
+var (
+	versionOutput string
+	versionCmd    = &cobra.Command{
+		Use:   "version",
+		Short: "Display version information",
+		Long: `Display version information including the semantic version,
 git commit hash, build date, Go version, and platform.`,
-	Run: func(_ *cobra.Command, _ []string) {
-		info := version.Get()
-		fmt.Println(info.String())
-	},
-}
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			info := version.Get()
+			if versionOutput == outputFormatJSON {
+				return writeDocument(cmd.OutOrStdout(), info)
+			}
+			fmt.Println(info.String())
+			return nil
+		},
+	}
+)
 
 func init() {
+	addDocument(versionCmd, &versionOutput)
 	rootCmd.AddCommand(versionCmd)
 }

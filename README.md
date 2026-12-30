@@ -2,7 +2,7 @@
 
 > **Unified package manager orchestration for multi-platform development environments**
 
-[![Go Version](https://img.shields.io/badge/Go-1.24+-00ADD8?style=flat&logo=go)](https://go.dev)
+[![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat&logo=go)](https://go.dev)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
@@ -98,7 +98,7 @@ gz-pm update --all --output json
 gz-pm status
 
 # Detailed status with package counts
-gz-pm status --verbose
+gz-pm status --details
 ```
 
 ### Per-Manager Commands (Windows)
@@ -263,7 +263,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
 
 ### Prerequisites
 
-- Go 1.24+ is required. For development, use the toolchain specified in `go.mod`.
+- Go 1.26+ is required. For development, use the toolchain specified in `go.mod`.
 - Make
 - Docker (for integration tests)
 

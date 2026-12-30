@@ -489,7 +489,7 @@ ______________________________________________________________________
 
 **Go Version**:
 
-- Minimum: Go 1.24.0 (the Go toolchain specified in `go.mod` recommended for development and regular CI)
+- Minimum: Go 1.26.0 (the Go toolchain specified in `go.mod` recommended for development and regular CI)
 - No CGO dependencies (pure Go)
 - Cross-compilation support
 

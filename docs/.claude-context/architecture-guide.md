@@ -92,9 +92,9 @@ find pkg cmd -name "*.go" -exec wc -l {} \; | awk '$1 > 500 {print $2 ": " $1 " 
 
 ### Go Version Requirement
 
-- **Consumer minimum**: The `go` directive in [go.mod](../../go.mod) (ADR-004)
+- **Consumer minimum**: The `go` directive in [go.mod](../../go.mod) (ADR-011)
 - **Recommended development toolchain**: `toolchain` in `go.mod`
-- **Compatibility evidence**: CI builds, tests, and vets with Go 1.24.11 using
+- **Compatibility evidence**: CI builds, tests, and vets with Go 1.26.0 using
   `GOTOOLCHAIN=local` and `-mod=readonly`
 
 ## Manual Dependency Injection Pattern

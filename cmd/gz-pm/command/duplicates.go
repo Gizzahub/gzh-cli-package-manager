@@ -2,7 +2,6 @@ package command
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -16,12 +15,13 @@ import (
 	infradiag "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/diagnostics"
 )
 
-// duplicatesCmd reports cross-provider command installs. It is a child of
+// newDuplicatesCmd reports cross-provider command installs. It is a child of
 // status and does not change the manager summary.
-var duplicatesCmd = &cobra.Command{
-	Use:   "duplicates",
-	Short: "Report commands installed by more than one provider",
-	Long: `Report command installs that come from more than one provider.
+func newDuplicatesCmd() *cobra.Command {
+	duplicatesCmd := &cobra.Command{
+		Use:   "duplicates",
+		Short: "Report commands installed by more than one provider",
+		Long: `Report command installs that come from more than one provider.
 
 The report is read-only. A successful report exits 0. Collection failure
 exits non-zero. --strict exits non-zero only when a warning is present.
@@ -31,7 +31,11 @@ Examples:
   gz-pm status duplicates
   gz-pm status duplicates --output json
   gz-pm status duplicates --strict`,
-	RunE: runDuplicates,
+		RunE: runDuplicates,
+	}
+	addDocument(duplicatesCmd, &duplicatesOutput)
+	duplicatesCmd.Flags().BoolVar(&duplicatesStrict, "strict", false, "Exit non-zero when a warning is present")
+	return duplicatesCmd
 }
 
 var (
@@ -49,11 +53,7 @@ type duplicateEnvironment struct {
 
 var injectedDuplicateEnvironment duplicateEnvironment
 
-func init() {
-	duplicatesCmd.Flags().StringVarP(&duplicatesOutput, "output", "o", outputFormatText, "Output format (text|json)")
-	duplicatesCmd.Flags().BoolVar(&duplicatesStrict, "strict", false, "Exit non-zero when a warning is present")
-	statusCmd.AddCommand(duplicatesCmd)
-}
+func init() { statusCmd.AddCommand(newDuplicatesCmd()) }
 
 // setDuplicateEnvironment injects the home root and search path used by tests.
 func setDuplicateEnvironment(home string, search []string) {
@@ -136,9 +136,7 @@ func hasDuplicateWarning(findings []diagnostics.CommandFinding) bool {
 func writeDuplicateReport(out io.Writer, format string, findings []diagnostics.CommandFinding) error {
 	switch format {
 	case outputFormatJSON:
-		encoder := json.NewEncoder(out)
-		encoder.SetIndent("", "  ")
-		if err := encoder.Encode(findings); err != nil {
+		if err := writeDocument(out, findings); err != nil {
 			return fmt.Errorf("encode duplicate report: %w", err)
 		}
 		return nil

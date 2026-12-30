@@ -2,13 +2,13 @@ package command
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/gizzahub/gzh-cli-core/cli"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
 	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
 )
@@ -138,6 +138,7 @@ func newPerManagerCmd(spec perManagerSpec) *cobra.Command {
 		cmd.AddCommand(newScoopBucketCmd(spec))
 	}
 
+	cli.DeclareTextOutput(cmd)
 	return cmd
 }
 
@@ -153,7 +154,7 @@ func newPerManagerListCmd(spec perManagerSpec) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVarP(&outputFormat, "output", "o", outputFormatText, "Output format (text|json)")
+	addDocument(cmd, &outputFormat)
 	return cmd
 }
 
@@ -170,7 +171,7 @@ func newPerManagerSearchCmd(spec perManagerSpec) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVarP(&outputFormat, "output", "o", outputFormatText, "Output format (text|json)")
+	addDocument(cmd, &outputFormat)
 	return cmd
 }
 
@@ -198,6 +199,7 @@ func newPerManagerPackageActionCmd(spec perManagerSpec, action, displayAction, d
 	}
 
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Show what would be "+dryRunDescription+" without making changes")
+	cli.DeclareTextOutput(cmd)
 	return cmd
 }
 
@@ -228,6 +230,7 @@ Use --dry-run to preview.`, spec.Use),
 
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Show what would be upgraded without making changes")
 	cmd.Flags().BoolVar(&all, "all", false, "Upgrade all packages")
+	cli.DeclareTextOutput(cmd)
 	return cmd
 }
 
@@ -237,6 +240,7 @@ func newWingetSourceCmd(spec perManagerSpec) *cobra.Command {
 		Short: "Manage winget package sources",
 	}
 	cmd.AddCommand(newWingetSourceListCmd(spec))
+	cli.DeclareTextOutput(cmd)
 	return cmd
 }
 
@@ -251,7 +255,7 @@ func newWingetSourceListCmd(spec perManagerSpec) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVarP(&outputFormat, "output", "o", outputFormatText, "Output format (text|json)")
+	addDocument(cmd, &outputFormat)
 	return cmd
 }
 
@@ -263,6 +267,7 @@ func newScoopBucketCmd(spec perManagerSpec) *cobra.Command {
 	cmd.AddCommand(newScoopBucketListCmd(spec))
 	cmd.AddCommand(newScoopBucketAddCmd(spec))
 	cmd.AddCommand(newScoopBucketRemoveCmd(spec))
+	cli.DeclareTextOutput(cmd)
 	return cmd
 }
 
@@ -277,7 +282,7 @@ func newScoopBucketListCmd(spec perManagerSpec) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVarP(&outputFormat, "output", "o", outputFormatText, "Output format (text|json)")
+	addDocument(cmd, &outputFormat)
 	return cmd
 }
 
@@ -294,6 +299,7 @@ func newScoopBucketAddCmd(spec perManagerSpec) *cobra.Command {
 			return runScoopBucketAdd(cmd.Context(), spec, args[0], url, cmd.OutOrStdout())
 		},
 	}
+	cli.DeclareTextOutput(cmd)
 	return cmd
 }
 
@@ -307,6 +313,7 @@ func newScoopBucketRemoveCmd(spec perManagerSpec) *cobra.Command {
 			return runScoopBucketRemove(cmd.Context(), spec, args[0], cmd.OutOrStdout())
 		},
 	}
+	cli.DeclareTextOutput(cmd)
 	return cmd
 }
 
@@ -603,9 +610,7 @@ func writePerManagerNamedCollection(
 ) error {
 	switch strings.ToLower(format) {
 	case outputFormatJSON:
-		enc := json.NewEncoder(out)
-		enc.SetIndent("", "  ")
-		return wrapOutputError(collectionFormat.outputKind, enc.Encode(jsonValue))
+		return wrapOutputError(collectionFormat.outputKind, writeDocument(out, jsonValue))
 	case outputFormatText, "":
 		if len(entries) == 0 {
 			_, err := fmt.Fprintln(out, collectionFormat.emptyMessage)
@@ -683,9 +688,7 @@ func writePackages(out io.Writer, format, managerName, action string, packages [
 			Count:    len(views),
 			Packages: views,
 		}
-		enc := json.NewEncoder(out)
-		enc.SetIndent("", "  ")
-		return wrapOutputError("packages", enc.Encode(resp))
+		return wrapOutputError("packages", writeDocument(out, resp))
 	case outputFormatText, "":
 		if len(views) == 0 {
 			_, err := fmt.Fprintf(out, "No packages found (%s %s).\n", managerName, action)

@@ -2,7 +2,6 @@ package command
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -74,8 +73,9 @@ Examples:
 			return fmt.Errorf("update use case not initialized")
 		}
 
+		var duplicates any
 		if updateCheckDuplicates {
-			writeUpdateDuplicateReport(cmd, req.Disabled)
+			duplicates = writeUpdateDuplicateReport(cmd, req.Disabled)
 		}
 
 		ctx := cmd.Context()
@@ -89,7 +89,13 @@ Examples:
 		// Display results
 		switch updateOutput {
 		case outputFormatJSON:
-			displayUpdateJSON(resp)
+			var document any = resp
+			if updateCheckDuplicates {
+				document = map[string]any{"update": resp, "duplicates": duplicates}
+			}
+			if err := writeDocument(cmd.OutOrStdout(), document); err != nil {
+				return err
+			}
 		case outputFormatText:
 			displayUpdateText(resp)
 		default:
@@ -189,11 +195,11 @@ func displayUpdateSummary(summary *dto.UpdateSummary) {
 // A warning, a note, or a collection failure is written to the command
 // error stream and does not stop the update. Managers that the update leaves
 // out as disabled are not queried.
-func writeUpdateDuplicateReport(cmd *cobra.Command, disabled []manager.ManagerID) {
+func writeUpdateDuplicateReport(cmd *cobra.Command, disabled []manager.ManagerID) any {
 	home, search, err := currentDuplicateEnvironment()
 	if err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "duplicate report: %v\n", err)
-		return
+		return nil
 	}
 	ctx := cmd.Context()
 	if ctx == nil {
@@ -206,19 +212,15 @@ func writeUpdateDuplicateReport(cmd *cobra.Command, disabled []manager.ManagerID
 	findings, err := collectDuplicateFindings(ctx, adapters, home, search)
 	if err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "duplicate report: %v\n", err)
-		return
+		return nil
+	}
+	if updateOutput == outputFormatJSON {
+		return findings
 	}
 	if err := writeDuplicateReport(cmd.OutOrStdout(), updateOutput, findings); err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "duplicate report: %v\n", err)
 	}
-}
-
-func displayUpdateJSON(resp *dto.UpdateResponse) {
-	encoder := json.NewEncoder(os.Stdout)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(resp); err != nil {
-		fmt.Fprintf(os.Stderr, "❌ Error encoding JSON: %v\n", err)
-	}
+	return findings
 }
 
 func init() {
@@ -235,7 +237,7 @@ func init() {
 	updateCmd.Flags().BoolVar(&updateMiseLocal, "mise-local", false, "Restrict mise updates to project-local configuration")
 	updateCmd.Flags().StringSliceVar(&updateMiseTools, "mise-tools", nil, "Comma-separated declared mise tools to update (default: all active tools)")
 	updateCmd.Flags().StringVar(&updateConfigPath, "config", "", "Update preferences YAML (default: $XDG_CONFIG_HOME/gz-pm/config.yaml)")
-	updateCmd.Flags().StringVarP(&updateOutput, "output", "o", outputFormatText, "Output format (text|json)")
+	addDocument(updateCmd, &updateOutput)
 	updateCmd.Flags().BoolVar(&updatePipAllowConda, "pip-allow-conda", false, "Allow pip updates in conda environments")
 	updateCmd.Flags().BoolVar(&updateCheckDuplicates, "check-duplicates", false, "Print the status duplicates report without failing the update")
 	updateCmd.Flags().BoolVar(&updateBounded, "bounded", false, "Run selected mise and brew packages sequentially with resource checks")

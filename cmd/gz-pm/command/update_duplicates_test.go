@@ -3,6 +3,7 @@ package command
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -119,6 +120,9 @@ func testUpdateDuplicateJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json-report exit: %v", err)
 	}
+	if !json.Valid([]byte(out)) {
+		t.Fatalf("expected one update document: %s", out)
+	}
 	assertFacts(t, out, `"Command"`, `"Kind"`, "warning")
 	if recorder.calls != 1 {
 		t.Fatalf("json-report calls=%d", recorder.calls)
@@ -161,9 +165,6 @@ func useUpdateDuplicateFixtures(t *testing.T, home string, search []string, adap
 		}
 		if err := updateCmd.Flags().Set("all", "false"); err != nil {
 			t.Errorf("reset all: %v", err)
-		}
-		if err := updateCmd.Flags().Set("output", outputFormatText); err != nil {
-			t.Errorf("reset output: %v", err)
 		}
 		updateCmd.SetArgs(nil)
 	})

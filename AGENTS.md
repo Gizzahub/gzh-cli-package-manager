@@ -27,7 +27,7 @@ profile requires CE and checks resolved documentation references locally.
 **Binary**: `gz-pm` (Package Manager Control)
 **Status**: Active implementation and quality hardening; v1.0 release readiness remains to be verified
 **Architecture**: Clean Architecture + Hexagonal (Ports & Adapters)
-**Go Version**: 1.24+ consumer baseline; the Go toolchain specified in `go.mod` recommended for development
+**Go Version**: 1.26+ consumer baseline; the Go toolchain specified in `go.mod` recommended for development
 
 Think of it as a "package manager for package managers" - unified interface for the
 eleven adapters in `pkg/infrastructure/adapter/registry`:
@@ -187,3 +187,18 @@ ______________________________________________________________________
 ______________________________________________________________________
 
 **Last Updated**: 2026-10-02
+
+## CLI output v2
+
+Use status --details for the former package display. Document commands
+support text and JSON only. Interactive bootstrap needs explicit text in an
+agent. update --check-duplicates emits one JSON object with update and
+duplicates members. Update exit codes are unchanged.
+
+Declare each Cobra command at construction with gzh-cli-core/cli.
+Use AddOutputV2Flags for documents and DeclareTextOutput for text or help.
+Keep child arguments, saved artifacts and terminal output separate.
+Explicit flags override GZH_OUTPUT and agent detection. JSON defaults to full,
+pretty output. --llm selects compact summary JSON. Without a projection the
+summary keeps all fields. Use --json --compact for one-line full results.
+The CI test TestCLIOutputPolicy checks the registered tree including hidden commands.

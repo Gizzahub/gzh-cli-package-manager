@@ -2,9 +2,7 @@ package command
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -33,16 +31,15 @@ var statusCmd = &cobra.Command{
 
 Shows which managers are installed, their versions, and package counts.
 
-Use --verbose (-v) to display:
+Use --details to display:
   - First 10 packages from each installed manager
   - Update indicators (⬆️) for packages with available updates
   - Version transitions showing current → available versions
 
 Example:
   gz-pm status           # Show summary only
-  gz-pm status --verbose # Show packages and details
-  gz-pm status -v        # Short form`,
-	RunE: func(_ *cobra.Command, _ []string) error {
+  gz-pm status --details # Show packages and details`,
+	RunE: func(cmd *cobra.Command, _ []string) error {
 		if statusOutput != outputFormatText && statusOutput != outputFormatJSON {
 			return fmt.Errorf("unknown output format %q (supported: text, json)", statusOutput)
 		}
@@ -64,7 +61,9 @@ Example:
 		// Handle output format
 		switch statusOutput {
 		case outputFormatJSON:
-			displayJSON(resp)
+			if err := writeDocument(cmd.OutOrStdout(), resp); err != nil {
+				return err
+			}
 		case outputFormatText:
 			displayText(resp)
 		default:
@@ -136,18 +135,10 @@ func displaySummaryText(summary *dto.StatusSummary) {
 	fmt.Printf("   Updates Available: %d\n", summary.UpdatablePackages)
 }
 
-func displayJSON(resp *dto.StatusResponse) {
-	encoder := json.NewEncoder(os.Stdout)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(resp); err != nil {
-		fmt.Fprintf(os.Stderr, "❌ Error encoding JSON: %v\n", err)
-	}
-}
-
 func init() {
 	rootCmd.AddCommand(statusCmd)
 
 	// Flags
-	statusCmd.Flags().BoolVarP(&statusVerbose, "verbose", "v", false, "Show detailed status information")
-	statusCmd.Flags().StringVarP(&statusOutput, "output", "o", outputFormatText, "Output format (text|json)")
+	statusCmd.Flags().BoolVar(&statusVerbose, "details", false, "Show detailed status information")
+	addDocument(statusCmd, &statusOutput)
 }

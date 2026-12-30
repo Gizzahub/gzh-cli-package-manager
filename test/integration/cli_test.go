@@ -150,9 +150,9 @@ func TestCLI_Status_Text(t *testing.T) {
 }
 
 func TestCLI_Status_Verbose(t *testing.T) {
-	stdout, _, err := runCommand(t, "status", "--verbose")
+	stdout, _, err := runCommand(t, "status", "--details")
 	if err != nil {
-		t.Fatalf("status --verbose failed: %v", err)
+		t.Fatalf("status --details failed: %v", err)
 	}
 
 	// Should contain status information
@@ -239,7 +239,7 @@ func TestCLI_StatusSubcommand_Exists(t *testing.T) {
 	}
 
 	// Should contain status-specific flags
-	if !strings.Contains(stdout, "--verbose") || !strings.Contains(stdout, "--output") {
+	if !strings.Contains(stdout, "--details") || !strings.Contains(stdout, "--output") {
 		t.Errorf("Expected status help to show flags, got: %s", stdout)
 	}
 }

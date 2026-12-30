@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/gizzahub/gzh-cli-core/cli"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/cleanup"
 	"github.com/gizzahub/gzh-cli-package-manager/pkg/domain/manager"
 	adapterm "github.com/gizzahub/gzh-cli-package-manager/pkg/infrastructure/adapter/manager"
@@ -630,26 +631,41 @@ func printRemoveSummary(title string, summary *cleanup.Summary, dryRun bool) {
 }
 
 func init() {
+	cli.DeclareTextOutput(cleanupCmd)
 	rootCmd.AddCommand(cleanupCmd)
 
 	// Quarantine subcommands
+	cli.DeclareTextOutput(quarantineCmd)
 	cleanupCmd.AddCommand(quarantineCmd)
+	cli.DeclareTextOutput(quarantineListCmd)
 	quarantineCmd.AddCommand(quarantineListCmd)
+	cli.DeclareTextOutput(quarantineExpiredCmd)
 	quarantineCmd.AddCommand(quarantineExpiredCmd)
+	cli.DeclareTextOutput(quarantinePurgeCmd)
 	quarantineCmd.AddCommand(quarantinePurgeCmd)
 
 	// Cache subcommands
+	cli.DeclareTextOutput(cacheCmd)
 	cleanupCmd.AddCommand(cacheCmd)
+	cli.DeclareTextOutput(cacheStatusCmd)
 	cacheCmd.AddCommand(cacheStatusCmd)
+	cli.DeclareTextOutput(cacheScanCmd)
 	cacheCmd.AddCommand(cacheScanCmd)
+	cli.DeclareTextOutput(cacheCleanCmd)
 	cacheCmd.AddCommand(cacheCleanCmd)
 
 	// Orphans / versions
+	cli.DeclareTextOutput(orphansCmd)
 	cleanupCmd.AddCommand(orphansCmd)
+	cli.DeclareTextOutput(orphansListCmd)
 	orphansCmd.AddCommand(orphansListCmd)
+	cli.DeclareTextOutput(orphansRemoveCmd)
 	orphansCmd.AddCommand(orphansRemoveCmd)
+	cli.DeclareTextOutput(versionsCmd)
 	cleanupCmd.AddCommand(versionsCmd)
+	cli.DeclareTextOutput(versionsListCmd)
 	versionsCmd.AddCommand(versionsListCmd)
+	cli.DeclareTextOutput(versionsRemoveCmd)
 	versionsCmd.AddCommand(versionsRemoveCmd)
 
 	// remove subcommands: dry-run defaults to true (destructive safety)

@@ -2,7 +2,6 @@ package command
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 
@@ -43,13 +42,15 @@ Examples:
 
   # Preview what would be installed
   gz-pm bootstrap --config mysetup.yaml --dry-run`,
-	RunE: func(_ *cobra.Command, _ []string) error {
+	RunE: func(cmd *cobra.Command, _ []string) error {
 		if bootstrapOutput != outputFormatText && bootstrapOutput != outputFormatJSON {
 			return fmt.Errorf("unknown output format %q (supported: text, json)", bootstrapOutput)
 		}
+		if bootstrapInteractive && bootstrapOutput != outputFormatText {
+			return fmt.Errorf("--interactive requires --output text")
+		}
 		if bootstrapUseCase == nil {
-			fmt.Println("❌ Error: Bootstrap use case not initialized")
-			return nil
+			return fmt.Errorf("bootstrap use case not initialized")
 		}
 
 		ctx := context.Background()
@@ -64,14 +65,15 @@ Examples:
 		// Execute bootstrap
 		resp, err := bootstrapUseCase.Bootstrap(ctx, req)
 		if err != nil {
-			fmt.Printf("❌ Error: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("bootstrap: %w", err)
 		}
 
 		// Display results
 		switch bootstrapOutput {
 		case outputFormatJSON:
-			displayBootstrapJSON(resp)
+			if err := writeDocument(cmd.OutOrStdout(), resp); err != nil {
+				return err
+			}
 		case outputFormatText:
 			displayBootstrapText(resp)
 		default:
@@ -147,14 +149,6 @@ func displayBootstrapText(resp *dto.BootstrapResponse) {
 	}
 }
 
-func displayBootstrapJSON(resp *dto.BootstrapResponse) {
-	encoder := json.NewEncoder(os.Stdout)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(resp); err != nil {
-		fmt.Fprintf(os.Stderr, "❌ Error encoding JSON: %v\n", err)
-	}
-}
-
 func init() {
 	rootCmd.AddCommand(bootstrapCmd)
 
@@ -162,5 +156,5 @@ func init() {
 	bootstrapCmd.Flags().StringVarP(&bootstrapConfig, "config", "c", "", "Configuration file path")
 	bootstrapCmd.Flags().BoolVarP(&bootstrapInteractive, "interactive", "i", false, "Interactive setup wizard")
 	bootstrapCmd.Flags().BoolVar(&bootstrapDryRun, "dry-run", false, "Preview changes without executing")
-	bootstrapCmd.Flags().StringVarP(&bootstrapOutput, "output", "o", outputFormatText, "Output format (text|json)")
+	addDocument(bootstrapCmd, &bootstrapOutput)
 }
