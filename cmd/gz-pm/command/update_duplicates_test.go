@@ -160,20 +160,13 @@ func useUpdateDuplicateFixtures(t *testing.T, home string, search []string, adap
 		updateAll = previousAll
 		updateOutput = previousOutput
 		updateCheckDuplicates = previousCheck
-		if err := updateCmd.Flags().Set("check-duplicates", "false"); err != nil {
-			t.Errorf("reset check-duplicates: %v", err)
-		}
-		if err := updateCmd.Flags().Set("all", "false"); err != nil {
-			t.Errorf("reset all: %v", err)
-		}
-		updateCmd.SetArgs(nil)
 	})
 }
 
 func executeUpdate(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	var buf bytes.Buffer
-	root := updateCmd.Root()
+	root := NewRootCmd()
 	previousOut := root.OutOrStdout()
 	previousErr := root.ErrOrStderr()
 	previousSilenceUsage := root.SilenceUsage

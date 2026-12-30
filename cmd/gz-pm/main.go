@@ -43,7 +43,7 @@ func main() {
 	command.SetManagerAdapters(adapters)
 
 	// Execute CLI
-	command.Execute()
+	command.ExecuteWithDiagnostics(log.SetDiagnostics)
 }
 
 // newManagerAdapters delegates to the infrastructure registry so the CLI and

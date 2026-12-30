@@ -223,27 +223,29 @@ func writeUpdateDuplicateReport(cmd *cobra.Command, disabled []manager.ManagerID
 	return findings
 }
 
-func init() {
-	rootCmd.AddCommand(updateCmd)
+func registerUpdate(root *cobra.Command) {
+	updateNode := instantiate(updateCmd)
+
+	root.AddCommand(updateNode)
 
 	// Flags
-	updateCmd.Flags().BoolVarP(&updateAll, "all", "a", false, "Update all package managers except those disabled in the preferences file")
-	updateCmd.Flags().BoolVar(&updateDryRun, "dry-run", false, "Preview changes without executing")
-	updateCmd.Flags().StringVarP(&updateManagers, "managers", "m", "", "Comma-separated list of managers to update")
-	updateCmd.Flags().StringVarP(&updateGroup, "group", "g", "", "Update only the packages of this group from the preferences file")
-	updateCmd.Flags().StringVar(&updateStrategy, "strategy", "stable", "Update strategy (latest|stable|minor|micro|fixed); minor/micro require mise")
-	updateCmd.Flags().BoolVar(&updateBump, "bump", false, "Allow mise to rewrite version requests (requires --managers mise)")
-	updateCmd.Flags().StringVar(&updateMiseDir, "mise-dir", "", "Load mise configuration from this directory (default: current directory)")
-	updateCmd.Flags().BoolVar(&updateMiseLocal, "mise-local", false, "Restrict mise updates to project-local configuration")
-	updateCmd.Flags().StringSliceVar(&updateMiseTools, "mise-tools", nil, "Comma-separated declared mise tools to update (default: all active tools)")
-	updateCmd.Flags().StringVar(&updateConfigPath, "config", "", "Update preferences YAML (default: $XDG_CONFIG_HOME/gz-pm/config.yaml)")
-	addDocument(updateCmd, &updateOutput)
-	updateCmd.Flags().BoolVar(&updatePipAllowConda, "pip-allow-conda", false, "Allow pip updates in conda environments")
-	updateCmd.Flags().BoolVar(&updateCheckDuplicates, "check-duplicates", false, "Print the status duplicates report without failing the update")
-	updateCmd.Flags().BoolVar(&updateBounded, "bounded", false, "Run selected mise and brew packages sequentially with resource checks")
-	updateCmd.Flags().IntVar(&updateBatchSize, "batch-size", 3, "Maximum selected packages to start in one bounded run")
-	updateCmd.Flags().StringVar(&updateStateFile, "state-file", "", "State file required by --bounded for resume")
-	updateCmd.Flags().DurationVar(&updateMaxDuration, "max-duration", 0, "Stop starting bounded packages after this duration (0 disables limit)")
-	updateCmd.Flags().Uint64Var(&updateMinFreeGiB, "min-free-gib", 0, "Defer bounded work below this free disk threshold")
-	updateCmd.Flags().Uint64Var(&updateMaxSwapGiB, "max-swap-gib", 0, "Defer bounded work above this macOS swap threshold")
+	updateNode.Flags().BoolVarP(&updateAll, "all", "a", false, "Update all package managers except those disabled in the preferences file")
+	updateNode.Flags().BoolVar(&updateDryRun, "dry-run", false, "Preview changes without executing")
+	updateNode.Flags().StringVarP(&updateManagers, "managers", "m", "", "Comma-separated list of managers to update")
+	updateNode.Flags().StringVarP(&updateGroup, "group", "g", "", "Update only the packages of this group from the preferences file")
+	updateNode.Flags().StringVar(&updateStrategy, "strategy", "stable", "Update strategy (latest|stable|minor|micro|fixed); minor/micro require mise")
+	updateNode.Flags().BoolVar(&updateBump, "bump", false, "Allow mise to rewrite version requests (requires --managers mise)")
+	updateNode.Flags().StringVar(&updateMiseDir, "mise-dir", "", "Load mise configuration from this directory (default: current directory)")
+	updateNode.Flags().BoolVar(&updateMiseLocal, "mise-local", false, "Restrict mise updates to project-local configuration")
+	updateNode.Flags().StringSliceVar(&updateMiseTools, "mise-tools", nil, "Comma-separated declared mise tools to update (default: all active tools)")
+	updateNode.Flags().StringVar(&updateConfigPath, "config", "", "Update preferences YAML (default: $XDG_CONFIG_HOME/gz-pm/config.yaml)")
+	addDocument(updateNode, &updateOutput)
+	updateNode.Flags().BoolVar(&updatePipAllowConda, "pip-allow-conda", false, "Allow pip updates in conda environments")
+	updateNode.Flags().BoolVar(&updateCheckDuplicates, "check-duplicates", false, "Print the status duplicates report without failing the update")
+	updateNode.Flags().BoolVar(&updateBounded, "bounded", false, "Run selected mise and brew packages sequentially with resource checks")
+	updateNode.Flags().IntVar(&updateBatchSize, "batch-size", 3, "Maximum selected packages to start in one bounded run")
+	updateNode.Flags().StringVar(&updateStateFile, "state-file", "", "State file required by --bounded for resume")
+	updateNode.Flags().DurationVar(&updateMaxDuration, "max-duration", 0, "Stop starting bounded packages after this duration (0 disables limit)")
+	updateNode.Flags().Uint64Var(&updateMinFreeGiB, "min-free-gib", 0, "Defer bounded work below this free disk threshold")
+	updateNode.Flags().Uint64Var(&updateMaxSwapGiB, "max-swap-gib", 0, "Defer bounded work above this macOS swap threshold")
 }

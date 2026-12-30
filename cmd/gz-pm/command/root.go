@@ -3,7 +3,6 @@ package command
 import (
 	"fmt"
 	"os"
-	"sync"
 
 	"github.com/spf13/cobra"
 
@@ -24,27 +23,47 @@ making it easy to update, configure, and maintain your development environment.`
 	// Run: func(cmd *cobra.Command, args []string) { },
 }
 
-// Execute adds all child commands to the root command and sets flags appropriately.
-// This is called by main.main(). It only needs to happen once to the rootCmd.
-func Execute() {
-	if err := NewRootCmd().Execute(); err != nil {
+// Execute runs the standalone application.
+func Execute() { ExecuteWithDiagnostics(nil) }
+
+// ExecuteWithDiagnostics connects CLI diagnostics to the injected application logger.
+func ExecuteWithDiagnostics(configure func(quiet, verbose, debug bool)) {
+	if err := standalone(configure).Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-// NewRootCmd returns the standalone command including global diagnostics.
-func NewRootCmd() *cobra.Command {
-	registerDiagnostics()
-	return rootCmd
+// NewRootCmd returns a fresh standalone tree.
+func NewRootCmd() *cobra.Command { return standalone(nil) }
+
+func standalone(configure func(bool, bool, bool)) *cobra.Command {
+	root := NewEmbeddedCmd()
+	var diagnostics cli.GlobalFlags
+	cli.AddGlobalV2Flags(root, &diagnostics)
+	if configure != nil {
+		root.PersistentPreRun = func(_ *cobra.Command, _ []string) {
+			configure(diagnostics.Quiet, diagnostics.Verbose, diagnostics.Debug)
+		}
+	}
+	return root
 }
 
-func init() { cli.DeclareTextOutput(rootCmd) }
+// Definitions contain only help and callbacks. Each invocation owns its Cobra
+// parents, writers, local flag sets and output selection.
+func instantiate(def *cobra.Command) *cobra.Command {
+	return &cobra.Command{Use: def.Use, Short: def.Short, Long: def.Long, RunE: def.RunE, Args: def.Args}
+}
 
-// NewEmbeddedCmd uses the host command’s diagnostics.
-func NewEmbeddedCmd() *cobra.Command { return rootCmd }
-
-var registerDiagnostics = sync.OnceFunc(func() {
-	var diagnostics cli.GlobalFlags
-	cli.AddGlobalV2Flags(rootCmd, &diagnostics)
-})
+// NewEmbeddedCmd inherits diagnostics from its parent.
+func NewEmbeddedCmd() *cobra.Command {
+	root := instantiate(rootCmd)
+	cli.DeclareTextOutput(root)
+	registerVersion(root)
+	registerUpdate(root)
+	registerStatus(root)
+	registerBootstrap(root)
+	registerCleanup(root)
+	registerManagers(root)
+	return root
+}

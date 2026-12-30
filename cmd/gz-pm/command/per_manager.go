@@ -111,9 +111,9 @@ Examples:
 	},
 }
 
-func init() {
+func registerManagers(root *cobra.Command) {
 	for _, spec := range perManagerSpecs {
-		rootCmd.AddCommand(newPerManagerCmd(spec))
+		root.AddCommand(newPerManagerCmd(spec))
 	}
 }
 

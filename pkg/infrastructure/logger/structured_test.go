@@ -232,3 +232,18 @@ func TestStructuredLogger_AllLevels(t *testing.T) {
 		})
 	}
 }
+
+func TestQuietDiagnostics(t *testing.T) {
+	l := NewStructuredLogger("quiet")
+	var out bytes.Buffer
+	l.logger.SetOutput(&out)
+	l.SetDiagnostics(true, false, false)
+	ctx := context.Background()
+	l.Debug(ctx, "debug")
+	l.Info(ctx, "info")
+	l.Warn(ctx, "warning")
+	l.Error(ctx, "failure", errors.New("error"))
+	if strings.Contains(out.String(), "[INFO]") || strings.Contains(out.String(), "[DEBUG]") || !strings.Contains(out.String(), "[WARN]") || !strings.Contains(out.String(), "[ERROR]") {
+		t.Fatal(out.String())
+	}
+}

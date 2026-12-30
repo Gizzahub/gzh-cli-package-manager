@@ -149,12 +149,14 @@ func displayBootstrapText(resp *dto.BootstrapResponse) {
 	}
 }
 
-func init() {
-	rootCmd.AddCommand(bootstrapCmd)
+func registerBootstrap(root *cobra.Command) {
+	bootstrapNode := instantiate(bootstrapCmd)
+
+	root.AddCommand(bootstrapNode)
 
 	// Flags
-	bootstrapCmd.Flags().StringVarP(&bootstrapConfig, "config", "c", "", "Configuration file path")
-	bootstrapCmd.Flags().BoolVarP(&bootstrapInteractive, "interactive", "i", false, "Interactive setup wizard")
-	bootstrapCmd.Flags().BoolVar(&bootstrapDryRun, "dry-run", false, "Preview changes without executing")
-	addDocument(bootstrapCmd, &bootstrapOutput)
+	bootstrapNode.Flags().StringVarP(&bootstrapConfig, "config", "c", "", "Configuration file path")
+	bootstrapNode.Flags().BoolVarP(&bootstrapInteractive, "interactive", "i", false, "Interactive setup wizard")
+	bootstrapNode.Flags().BoolVar(&bootstrapDryRun, "dry-run", false, "Preview changes without executing")
+	addDocument(bootstrapNode, &bootstrapOutput)
 }

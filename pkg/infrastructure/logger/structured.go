@@ -12,8 +12,10 @@ import (
 
 // StructuredLogger provides structured logging using the standard library.
 type StructuredLogger struct {
-	prefix string
-	logger *log.Logger
+	prefix        string
+	logger        *log.Logger
+	quiet         bool
+	suppressDebug bool
 }
 
 // NewStructuredLogger creates a new structured logger.
@@ -24,14 +26,24 @@ func NewStructuredLogger(prefix string) *StructuredLogger {
 	}
 }
 
+// SetDiagnostics configures the logger before the command starts workers.
+func (l *StructuredLogger) SetDiagnostics(quiet, verbose, debug bool) {
+	l.quiet = quiet
+	l.suppressDebug = quiet || (!verbose && !debug)
+}
+
 // Debug logs a debug-level message.
 func (l *StructuredLogger) Debug(_ context.Context, msg string, fields ...output.Field) {
-	l.log("DEBUG", msg, fields)
+	if !l.suppressDebug {
+		l.log("DEBUG", msg, fields)
+	}
 }
 
 // Info logs an info-level message.
 func (l *StructuredLogger) Info(_ context.Context, msg string, fields ...output.Field) {
-	l.log("INFO", msg, fields)
+	if !l.quiet {
+		l.log("INFO", msg, fields)
+	}
 }
 
 // Warn logs a warning-level message.

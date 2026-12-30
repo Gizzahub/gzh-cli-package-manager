@@ -135,10 +135,13 @@ func displaySummaryText(summary *dto.StatusSummary) {
 	fmt.Printf("   Updates Available: %d\n", summary.UpdatablePackages)
 }
 
-func init() {
-	rootCmd.AddCommand(statusCmd)
+func registerStatus(root *cobra.Command) {
+	statusNode := instantiate(statusCmd)
+	statusNode.AddCommand(newDuplicatesCmd())
+
+	root.AddCommand(statusNode)
 
 	// Flags
-	statusCmd.Flags().BoolVar(&statusVerbose, "details", false, "Show detailed status information")
-	addDocument(statusCmd, &statusOutput)
+	statusNode.Flags().BoolVar(&statusVerbose, "details", false, "Show detailed status information")
+	addDocument(statusNode, &statusOutput)
 }

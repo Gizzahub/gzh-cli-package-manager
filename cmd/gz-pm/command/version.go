@@ -21,13 +21,15 @@ git commit hash, build date, Go version, and platform.`,
 			if versionOutput == outputFormatJSON {
 				return writeDocument(cmd.OutOrStdout(), info)
 			}
-			fmt.Println(info.String())
+			fmt.Fprintln(cmd.OutOrStdout(), info.String())
 			return nil
 		},
 	}
 )
 
-func init() {
-	addDocument(versionCmd, &versionOutput)
-	rootCmd.AddCommand(versionCmd)
+func registerVersion(root *cobra.Command) {
+	versionNode := instantiate(versionCmd)
+
+	addDocument(versionNode, &versionOutput)
+	root.AddCommand(versionNode)
 }

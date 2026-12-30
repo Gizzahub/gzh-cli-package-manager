@@ -1,6 +1,9 @@
 package command
 
 import (
+	"bytes"
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -19,5 +22,20 @@ func TestCLIOutputPolicy(t *testing.T) {
 	defer root.RemoveCommand(missing)
 	if cli.ValidateOutputTree(root) == nil {
 		t.Fatal("unclassified hidden command accepted")
+	}
+}
+
+func TestIndependentOutputSelections(t *testing.T) {
+	for _, args := range [][]string{{"--llm"}, {"--json"}, {"-o", "text"}, {"-o", "json"}} {
+		root := NewRootCmd()
+		var out bytes.Buffer
+		root.SetOut(&out)
+		root.SetArgs(append([]string{"version"}, args...))
+		if err := root.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		if args[len(args)-1] != "text" && (!json.Valid(out.Bytes()) || (strings.Count(out.String(), "\n") == 1) != (args[0] == "--llm")) {
+			t.Fatalf("%v: %q", args, out.String())
+		}
 	}
 }

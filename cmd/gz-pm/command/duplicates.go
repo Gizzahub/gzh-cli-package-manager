@@ -53,8 +53,6 @@ type duplicateEnvironment struct {
 
 var injectedDuplicateEnvironment duplicateEnvironment
 
-func init() { statusCmd.AddCommand(newDuplicatesCmd()) }
-
 // setDuplicateEnvironment injects the home root and search path used by tests.
 func setDuplicateEnvironment(home string, search []string) {
 	copied := make([]string, len(search))

@@ -188,7 +188,7 @@ func useDuplicateFixtures(t *testing.T, home string, search []string, adapters m
 		SetManagerAdapters(previousAdapters)
 		statusUseCase = previousUseCase
 		clearDuplicateEnvironment()
-		statusCmd.SetArgs(nil)
+
 		duplicatesOutput = outputFormatText
 		duplicatesStrict = false
 	})
@@ -197,16 +197,7 @@ func useDuplicateFixtures(t *testing.T, home string, search []string, adapters m
 func executeStatus(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	var buf bytes.Buffer
-	root := statusCmd.Root()
-	// Cobra flag values belong to a single invocation.
-	old, _, findErr := statusCmd.Find([]string{"duplicates"})
-	if findErr != nil {
-		t.Fatal(findErr)
-	}
-	statusCmd.RemoveCommand(old)
-	fresh := newDuplicatesCmd()
-	statusCmd.AddCommand(fresh)
-	defer func() { statusCmd.RemoveCommand(fresh); statusCmd.AddCommand(old) }()
+	root := NewRootCmd()
 	previousOut := root.OutOrStdout()
 	previousErr := root.ErrOrStderr()
 	previousSilenceUsage := root.SilenceUsage
